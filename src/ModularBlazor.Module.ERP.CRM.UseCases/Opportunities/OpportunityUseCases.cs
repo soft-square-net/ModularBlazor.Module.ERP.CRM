@@ -133,8 +133,8 @@ public sealed class CreateOpportunityHandler(
 
     private async Task<Result<OpportunityDto>> AddAsync(Opportunity o, string? leadName, CancellationToken ct)
     {
+        OpportunityEvents.Publish(events, o); // before the save: the repository saves on add, and the event is written with it
         await opportunities.AddAsync(o, ct);
-        OpportunityEvents.Publish(events, o);
         return OpportunityDto.Of(o, leadName);
     }
 }
@@ -151,8 +151,8 @@ public sealed class UpdateOpportunityHandler(IRepository<Opportunity> opportunit
         if (o.Version != command.Version) return Result<OpportunityDto>.Conflict(Stale.Message($"The opportunity {OpportunityWords.Number(o.Id)}"));
         if (command.Input.LeadId != o.LeadId) return Result<OpportunityDto>.Invalid(new ValidationError("leadId", "The lead of an opportunity cannot be changed."));
         o.Update(command.Input.ToDetails(o.Owner, o.Currency));
-        await opportunities.UpdateAsync(o, ct);
         OpportunityEvents.Publish(events, o);
+        await opportunities.UpdateAsync(o, ct);
         return OpportunityDto.Of(o);
     }
 }
@@ -177,8 +177,8 @@ public sealed class MoveOpportunityHandler(
             if (reason is null || !reason.IsActive) return Result<OpportunityDto>.Invalid(new ValidationError("lostReason", $"There is no lost reason {command.LostReason} in use."));
         }
         o.MoveTo(stage, command.LostReason, command.Note, access.UserId, clock.GetUtcNow());
-        await opportunities.UpdateAsync(o, ct);
         OpportunityEvents.Publish(events, o);
+        await opportunities.UpdateAsync(o, ct);
         return OpportunityDto.Of(o);
     }
 }

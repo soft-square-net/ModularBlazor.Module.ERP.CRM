@@ -67,12 +67,12 @@ public sealed class RequestQuotationHandler(
 
             var at = clock.GetUtcNow();
             o.RequestQuotation(customer.Value, at);
-            await opportunities.UpdateAsync(o, ct);
             events.Publish(CrmEvents.QuotationRequested,
                 new QuotationRequested(o.Key, o.CompanyCode, OpportunityWords.Number(o.Id), o.Title, customer.Value, item, input.Quantity, unitPrice,
                     DateOnly.FromDateTime(at.UtcDateTime).AddDays(input.ValidDays), access.UserId),
                 $"opportunity:{o.Key}");
             OpportunityEvents.Publish(events, o);
+            await opportunities.UpdateAsync(o, ct); // the events are written by this save, so they are published before it
             return OpportunityDto.Of(o);
         }
         catch (MasterDataRefusedException e)
