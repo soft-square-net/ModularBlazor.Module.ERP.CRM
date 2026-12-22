@@ -1,0 +1,328 @@
+@page "/erp-crm/activities"
+@inherits CrmPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Calls, meetings, tasks and notes about leads and opportunities: a MudTail data table of the page (with the overdue count), a card for the chosen one, and a form to enter or change one. *@
+
+<PageHeader Title="@L["Activities"]" />
+
+<div class="mud-container cr-page">
+  <header class="cr-header">
+    <label class="cr-field">@L["Company"]
+      <select id="cr-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    <form class="cr-filters" id="cr-filter" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <label class="cr-field">@L["Kind"]
+        <select id="cr-f-kind" class="mud-input-slot" @bind="_kind">
+          <option value="">@L["All"]</option>
+          @foreach (var k in Kinds)
+          {
+            <option value="@k">@KindText(k)</option>
+          }
+        </select>
+      </label>
+      <label class="cr-field">@L["Status"]
+        <select id="cr-f-state" class="mud-input-slot" @bind="_state">
+          <option value="">@L["All"]</option>
+          <option value="open">@L["Open"]</option>
+          <option value="overdue">@L["Overdue"]</option>
+          <option value="done">@L["Done"]</option>
+        </select>
+      </label>
+      <label class="cr-field">@L["Search"]<input id="cr-f-search" class="mud-input-slot" dir="auto" maxlength="100" @bind="_search" /></label>
+      <label class="cr-field cr-check"><input id="cr-f-mine" type="checkbox" @bind="_mine" />@L["Only mine"]</label>
+      <button type="submit" id="cr-f-go" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Search"]</button>
+      <button type="button" id="cr-new" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="NewActivity" disabled="@(Busy || _company.Length == 0)">@L["New activity"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 cr-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 cr-card" id="cr-acts-card">
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenAsync" EmptyText="@L["No activities."]" />
+    <div class="cr-pager">
+      @if (_overdue > 0)
+      {
+        <span class="cr-error" id="cr-overdue">@L["{0} overdue", _overdue]</span>
+      }
+      <span class="cr-muted" id="cr-count">@L["{0} activities", _total]</span>
+      <button type="button" id="cr-prev" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="PreviousAsync" disabled="@(Busy || _skip == 0)">@L["Previous"]</button>
+      <button type="button" id="cr-next" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="NextAsync" disabled="@(Busy || _skip + PageSize >= _total)">@L["Next"]</button>
+    </div>
+  </section>
+
+  @if (_act is { } a && _form is null)
+  {
+    <section class="mud-paper mud-elevation-2 cr-card" id="cr-act-card">
+      <h2 class="mud-typography mud-typography-h6">@a.Number - @a.Subject - <span id="cr-act-state">@StateText(a)</span></h2>
+      <dl class="cr-facts">
+        <div><dt>@L["Kind"]</dt><dd id="cr-act-kind">@KindText(a.Kind)</dd></div>
+        <div><dt>@L["About"]</dt><dd id="cr-act-about">@a.About</dd></div>
+        <div><dt>@L["Due"]</dt><dd>@(a.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "-")</dd></div>
+        <div><dt>@L["Owner"]</dt><dd>@(a.Owner ?? "-")</dd></div>
+        @if (a.DoneAt is { } doneAt) { <div><dt>@L["Done on"]</dt><dd>@doneAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</dd></div> }
+      </dl>
+      @if (a.Notes is { } notes) { <p class="mud-typography mud-typography-body2" id="cr-act-notes">@notes</p> }
+      <div class="cr-row-actions">
+        @if (a.Kind != "note")
+        {
+          <button type="button" id="cr-act-done" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => SetDoneAsync(!a.IsDone)" disabled="@Busy">@(a.IsDone ? L["Reopen"] : L["Mark done"])</button>
+        }
+        <button type="button" id="cr-edit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="EditActivity" disabled="@Busy">@L["Edit"]</button>
+      </div>
+    </section>
+  }
+
+  @if (_form is { } f)
+  {
+    <section class="mud-paper mud-elevation-2 cr-card" id="cr-form-card">
+      <h2 class="mud-typography mud-typography-h6">@(f.Version is null ? L["New activity"] : L["Change the activity"])</h2>
+      @* Plain inputs: MudTail has no form components yet. *@
+      <form class="cr-form" id="cr-a-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        @if (f.Version is null)
+        {
+          <label class="cr-field">@L["Kind"]
+            <select id="cr-a-kind" class="mud-input-slot" @bind="f.Kind">
+              @foreach (var k in Kinds)
+              {
+                <option value="@k">@KindText(k)</option>
+              }
+            </select>
+          </label>
+          <label class="cr-field">@L["About"]
+            <select id="cr-a-about" class="mud-input-slot" @bind="f.AboutKind">
+              <option value="lead">@L["A lead"]</option>
+              <option value="opportunity">@L["An opportunity"]</option>
+            </select>
+          </label>
+          @if (f.AboutKind == "lead")
+          {
+            <label class="cr-field">@L["Lead"]
+              <select id="cr-a-lead" class="mud-input-slot" @bind="f.LeadId">
+                <option value="0">-</option>
+                @foreach (var l in _leads)
+                {
+                  <option value="@l.Id">@l.Number - @l.Name</option>
+                }
+              </select>
+            </label>
+          }
+          else
+          {
+            <label class="cr-field">@L["Opportunity"]
+              <select id="cr-a-opp" class="mud-input-slot" @bind="f.OpportunityId">
+                <option value="0">-</option>
+                @foreach (var o in _opportunities)
+                {
+                  <option value="@o.Id">@o.Number - @o.Title</option>
+                }
+              </select>
+            </label>
+          }
+        }
+        <label class="cr-field">@L["Subject"]<input id="cr-a-subject" class="mud-input-slot" dir="auto" required maxlength="200" @bind="f.Subject" /></label>
+        @if (f.Kind != "note")
+        {
+          <label class="cr-field">@L["Due"]<input id="cr-a-due" type="date" class="mud-input-slot" dir="ltr" @bind="f.DueDate" /></label>
+        }
+        <label class="cr-field">@L["Owner"]<input id="cr-a-owner" class="mud-input-slot" dir="ltr" maxlength="100" @bind="f.Owner" /></label>
+        @if (f.Version is null && f.Kind != "note")
+        {
+          <label class="cr-field cr-check"><input id="cr-a-done" type="checkbox" @bind="f.Done" />@L["Already done"]</label>
+        }
+        <label class="cr-field" style="grid-column: 1 / -1">@L["Notes"]<textarea id="cr-a-notes" class="mud-input-slot" dir="auto" rows="3" maxlength="2000" @bind="f.Notes"></textarea></label>
+        <div class="cr-row-actions">
+          <button type="submit" id="cr-a-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+@code {
+  private const int PageSize = 25;
+  private static readonly string[] Kinds = ["call", "meeting", "task", "note"];
+
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class ActForm
+  {
+    public int? Id { get; init; }
+    public int? Version { get; init; }
+    public string Kind { get; set; } = "call";
+    public string AboutKind { get; set; } = "lead";
+    public int LeadId { get; set; }
+    public int OpportunityId { get; set; }
+    public int? EditLeadId { get; init; }
+    public int? EditOpportunityId { get; init; }
+    public string Subject { get; set; } = "";
+    public DateOnly? DueDate { get; set; }
+    public string? Owner { get; set; }
+    public bool Done { get; set; }
+    public string? Notes { get; set; }
+  }
+
+  private List<Company> _companies = [];
+  private IReadOnlyList<LeadSummaryDto> _leads = [];
+  private IReadOnlyList<OpportunitySummaryDto> _opportunities = [];
+  private string _company = "";
+  private string _kind = "";
+  private string _state = "";
+  private string _search = "";
+  private bool _mine;
+  private int _skip;
+  private int _total;
+  private int _overdue;
+  private ActivityDto? _act;
+  private ActForm? _form;
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "number", title = L["Number"].Value, width = "110px" },
+    new { key = "due", title = L["Due"].Value, width = "120px" },
+    new { key = "kind", title = L["Kind"].Value, width = "110px" },
+    new { key = "subject", title = L["Subject"].Value },
+    new { key = "about", title = L["About"].Value, width = "120px" },
+    new { key = "owner", title = L["Owner"].Value, width = "140px" },
+    new { key = "state", title = L["Status"].Value, width = "110px" },
+  ];
+
+  private string KindText(string kind) => kind switch
+  {
+    "meeting" => L["Meeting"].Value,
+    "task" => L["Task"].Value,
+    "note" => L["Note"].Value,
+    _ => L["Call"].Value
+  };
+
+  private string StateText(ActivityDto a) => a.IsDone ? L["Done"].Value : a.IsOverdue ? L["Overdue"].Value : L["Open"].Value;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+        await LoadChoicesAsync();
+      });
+      await LoadAsync();
+    }
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  /// <summary>The leads and opportunities an activity can be about.</summary>
+  private async Task LoadChoicesAsync()
+  {
+    if (_company.Length == 0) return;
+    _leads = (await Api.ListLeadsAsync(_company, null, null, null, 0, 100)).Items;
+    _opportunities = (await Api.ListOpportunitiesAsync(_company, null, null, null, null, null, 0, 100)).Items;
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(ReadAsync);
+  }
+
+  private async Task ReadAsync()
+  {
+    var page = await Api.ListActivitiesAsync(_company, string.IsNullOrEmpty(_kind) ? null : _kind, string.IsNullOrEmpty(_state) ? null : _state, _mine ? "me" : null,
+      string.IsNullOrWhiteSpace(_search) ? null : _search, null, null, _skip, PageSize);
+    (_total, _overdue) = (page.Total, page.Overdue);
+    _rows = [.. page.Items.Select(a => (object)new
+    {
+      id = a.Id.ToString(CultureInfo.InvariantCulture), number = a.Number, due = a.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", kind = KindText(a.Kind), subject = a.Subject,
+      about = a.About, owner = a.Owner ?? "", state = StateText(a),
+    })];
+    StateHasChanged();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_skip, _act, _form) = (0, null, null);
+    await RunAsync(LoadChoicesAsync);
+    await LoadAsync();
+  }
+
+  private async Task SearchAsync()
+  {
+    _skip = 0;
+    await LoadAsync();
+  }
+
+  private async Task PreviousAsync()
+  {
+    _skip = Math.Max(0, _skip - PageSize);
+    await LoadAsync();
+  }
+
+  private async Task NextAsync()
+  {
+    _skip += PageSize;
+    await LoadAsync();
+  }
+
+  private async Task OpenAsync(string id)
+  {
+    if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) return;
+    await RunAsync(async () =>
+    {
+      _act = await Api.GetActivityAsync(_company, number);
+      _form = null;
+    });
+  }
+
+  private void NewActivity() => (_form, _act) = (new ActForm(), null);
+
+  private void EditActivity()
+  {
+    if (_act is not { } a) return;
+    _form = new ActForm { Id = a.Id, Version = a.Version, Kind = a.Kind, EditLeadId = a.LeadId, EditOpportunityId = a.OpportunityId, Subject = a.Subject, DueDate = a.DueDate, Owner = a.Owner, Notes = a.Notes };
+  }
+
+  private async Task SaveAsync() => await RunAsync(async () =>
+  {
+    if (_form is not { } f) return;
+    var isNew = f.Version is null;
+    var input = new ActivityInput
+    {
+      Kind = f.Kind, Subject = f.Subject, Notes = f.Notes, DueDate = f.Kind == "note" ? null : f.DueDate, Owner = f.Owner,
+      LeadId = isNew ? (f.AboutKind == "lead" && f.LeadId != 0 ? f.LeadId : null) : f.EditLeadId,
+      OpportunityId = isNew ? (f.AboutKind == "opportunity" && f.OpportunityId != 0 ? f.OpportunityId : null) : f.EditOpportunityId,
+      Done = isNew && f.Done
+    };
+    _act = isNew
+      ? await Api.CreateActivityAsync(_company, input)
+      : await Api.UpdateActivityAsync(_company, f.Id!.Value, new ActivityEdit { Version = f.Version!.Value, Input = input });
+    _form = null;
+    await ReadAsync();
+    await MudTail.ToastAsync(L["Saved."], "success");
+  });
+
+  private async Task SetDoneAsync(bool done) => await RunAsync(async () =>
+  {
+    if (_act is not { } a) return;
+    _act = await Api.SetActivityDoneAsync(_company, a.Id, new DoneChange { Version = a.Version, Done = done });
+    await ReadAsync();
+    await MudTail.ToastAsync(L["Saved."], "success");
+  });
+}

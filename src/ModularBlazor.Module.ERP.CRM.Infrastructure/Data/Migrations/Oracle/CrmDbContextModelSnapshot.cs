@@ -22,6 +22,77 @@ namespace ModularBlazor.Module.ERP.CRM.Infrastructure.Data.Migrations.Oracle
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.CRM.Core.ActivityAggregate.Activity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<DateTimeOffset?>("DoneAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("DueDate")
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.Property<int?>("LeadId")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("NVARCHAR2(2000)");
+
+                    b.Property<int?>("OpportunityId")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("Owner")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "LeadId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "OpportunityId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "IsDone", "DueDate");
+
+                    b.ToTable("erp_crm_activities", (string)null);
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.CRM.Core.CompanyAggregate.CompanyCopy", b =>
                 {
                     b.Property<int>("Id")

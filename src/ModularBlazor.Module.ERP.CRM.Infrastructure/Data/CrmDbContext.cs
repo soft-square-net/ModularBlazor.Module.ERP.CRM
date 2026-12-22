@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
+using ModularBlazor.Module.ERP.CRM.Core.ActivityAggregate;
 using ModularBlazor.Module.ERP.CRM.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.CRM.Core.LeadAggregate;
 using ModularBlazor.Module.ERP.CRM.Core.OpportunityAggregate;
@@ -25,6 +26,7 @@ public sealed class CrmDbContext(DbContextOptions<CrmDbContext> options, ITenant
     public DbSet<LostReason> LostReasons => Set<LostReason>();
     public DbSet<Lead> Leads => Set<Lead>();
     public DbSet<Opportunity> Opportunities => Set<Opportunity>();
+    public DbSet<Activity> Activities => Set<Activity>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

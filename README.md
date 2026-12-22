@@ -2,7 +2,7 @@
 
 CRM for the ModularBlazor ERP: the sales pipeline. Leads, opportunities and activities, and turning a won opportunity into a Sales quotation. See `erp-architecture-plan.md` (phase 6, slices C1 to C6).
 
-**Status (C3):** the module, each company's **pipeline stages** and **lost reasons** (C1), **leads** with their contacts (C2) and **opportunities** with their stage history (C3) are done. Activities (C3), activities (C4), conversion to a Sales quotation (C5) and the pipeline view (C6) follow.
+**Status (C4):** the module, each company's **pipeline stages** and **lost reasons** (C1), **leads** with their contacts (C2) and **opportunities** with their stage history (C3) and **activities** (C4) are done. Conversion (C3), activities (C4), conversion to a Sales quotation (C5) and the pipeline view (C6) follow.
 
 ## Layout
 
@@ -63,6 +63,16 @@ and sits in one of the company's **stages**. Its number reads `O-000042`.
 - **Event:** `erp-crm.opportunity-changed.v1` carries the whole opportunity (its `Key`, company, title, lead, customer, amount, currency, expected close, stage, kind, chance, weighted amount, lost reason, owner, version) each
   time one is created, changed or moved. Nothing reads it yet; Sales will from C5.
 
+## Activities
+
+A call, a meeting, a task or a note about **a lead or an opportunity** (exactly one; it cannot be changed afterwards, nor can the kind). Numbers read `A-000042`.
+
+- **Due day:** a call, meeting or task has a due **day** (a date, not a time: put the hour in the subject or notes) and stays open until it is marked done; it can be reopened. A call that already happened can be entered as done.
+- **Overdue** = open and its day is before today (UTC date). A note has no due day, is always done and cannot be reopened.
+- **Owner:** the person who is to do it; whoever enters it unless one is given; editing keeps it.
+- **List:** open ones in due-day order, others newest first; filter by kind, state (open, done, overdue), owner (`me`), lead, opportunity and a search over the subject; paged. The page also says **how many are overdue** for the same owner and lead/opportunity (ignoring kind, state and search), for a badge.
+- No event is published for activities.
+
 ## API
 
 `/api/erp-crm/setup/{company}/stages` (`GET`, `POST`), `.../stages/{code}` (`PUT` with the stage's version), `.../lost-reasons` (`GET`, `POST`), `.../lost-reasons/{code}` (`PUT`), `.../defaults` (`POST`).
@@ -72,12 +82,14 @@ Leads: `/api/erp-crm/leads/{company}` (`GET` with `status`, `owner`, `search`, `
 
 Opportunities: `/api/erp-crm/opportunities/{company}` (`GET` with `stage`, `status`, `owner`, `search`, `leadId`, `skip`, `take`; `POST`), `.../{id}` (`GET`, `PUT` with the version), `.../{id}/move` (`POST` with the version, the stage, a lost reason and a note).
 
-Permissions: `erp-crm.setup.read`, `erp-crm.setup.write`, `erp-crm.lead.read`, `erp-crm.lead.write`, `erp-crm.opportunity.read`, `erp-crm.opportunity.write` (the writes are not allowed while impersonating).
+Activities: `/api/erp-crm/activities/{company}` (`GET` with `kind`, `state`, `owner`, `search`, `leadId`, `opportunityId`, `skip`, `take`; `POST`), `.../{id}` (`GET`, `PUT` with the version), `.../{id}/done` (`POST` with the version and `done` true or false).
+
+Permissions: `erp-crm.setup.read`, `erp-crm.setup.write`, `erp-crm.lead.read`, `erp-crm.lead.write`, `erp-crm.opportunity.read`, `erp-crm.opportunity.write`, `erp-crm.activity.read`, `erp-crm.activity.write` (the writes are not allowed while impersonating).
 
 ## Screens
 
 `/erp-crm/setup` (Pipeline setup, in the CRM menu group): the stages and lost reasons of the chosen company, with add and edit forms. The lists are plain tables and the forms plain inputs: MudTail has
-no list component with row actions and no form components yet. `/erp-crm/leads` (Leads): a **MudTail data table** of the page with a status filter, search and "only mine", a card for the chosen lead (facts, contacts, status moves, disqualify with a reason) and an add/edit form with a contact list (plain inputs). `/erp-crm/opportunities` (Opportunities): a **MudTail data table** of the page with stage, status, search and "only mine" filters, a card for the chosen deal (figures, stage history, a move form that asks for the lost reason) and an add/edit form (plain inputs). The Kanban board (MudTail M7) and the pipeline view come with C6.
+no list component with row actions and no form components yet. `/erp-crm/leads` (Leads): a **MudTail data table** of the page with a status filter, search and "only mine", a card for the chosen lead (facts, contacts, status moves, disqualify with a reason) and an add/edit form with a contact list (plain inputs). `/erp-crm/opportunities` (Opportunities): a **MudTail data table** of the page with stage, status, search and "only mine" filters, a card for the chosen deal (figures, stage history, a move form that asks for the lost reason) and an add/edit form (plain inputs). `/erp-crm/activities` (Activities): a **MudTail data table** with kind, state, search and "only mine" filters and an overdue count, a card for the chosen activity (done or reopen, edit) and an add/edit form (plain inputs). The Kanban board (MudTail M7) and the pipeline view come with C6.
 
 ## Running and building
 
@@ -92,4 +104,4 @@ The API client is regenerated by building `Client` after `Export-ModuleOpenApi.p
 
 ## Not yet
 
-Activities, conversion to a quotation, the pipeline view and the Kanban board (C4 to C6).
+Conversion to a quotation, the pipeline view and the Kanban board (C5 and C6).

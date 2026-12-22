@@ -67,6 +67,25 @@ public sealed class FakeApi : HttpMessageHandler
             [ { "companyCode": "HQ", "code": "PRICE", "nameEn": "Price too high", "nameAr": "السعر مرتفع", "isActive": true, "version": 0 } ]
             """,
         ["/api/erp-crm/setup/HQ/lost-reasons/PRICE"] = """{ "companyCode": "HQ", "code": "PRICE", "nameEn": "Price", "nameAr": "السعر", "isActive": true, "version": 1 }""",
+        ["/api/erp-crm/activities/HQ"] = """
+            { "items": [ { "id": 5, "number": "A-000005", "companyCode": "HQ", "kind": "call", "subject": "Call back", "dueDate": "2027-02-27", "leadId": 7, "about": "L-000007", "owner": "ann", "isDone": false, "isOverdue": true,
+                            "createdAt": "2027-02-20T09:00:00+00:00", "version": 0 },
+                         { "id": 6, "number": "A-000006", "companyCode": "HQ", "kind": "note", "subject": "Met at the fair", "opportunityId": 3, "about": "O-000003", "isDone": true, "isOverdue": false,
+                            "doneAt": "2027-02-21T09:00:00+00:00", "createdAt": "2027-02-21T09:00:00+00:00", "version": 0 } ],
+              "total": 2, "overdue": 1 }
+            """,
+        ["/api/erp-crm/activities/HQ/5"] = """
+            { "id": 5, "number": "A-000005", "companyCode": "HQ", "kind": "call", "subject": "Call back", "notes": "about the offer", "dueDate": "2027-02-27", "leadId": 7, "about": "L-000007", "owner": "ann",
+              "isDone": false, "isOverdue": true, "createdAt": "2027-02-20T09:00:00+00:00", "version": 2 }
+            """,
+        ["/api/erp-crm/activities/HQ/5/done"] = """
+            { "id": 5, "number": "A-000005", "companyCode": "HQ", "kind": "call", "subject": "Call back", "dueDate": "2027-02-27", "leadId": 7, "about": "L-000007", "owner": "ann",
+              "isDone": true, "isOverdue": false, "doneAt": "2027-03-01T09:00:00+00:00", "createdAt": "2027-02-20T09:00:00+00:00", "version": 3 }
+            """,
+        ["/api/erp-crm/activities/HQ/6"] = """
+            { "id": 6, "number": "A-000006", "companyCode": "HQ", "kind": "note", "subject": "Met at the fair", "opportunityId": 3, "about": "O-000003", "isDone": true, "isOverdue": false,
+              "doneAt": "2027-02-21T09:00:00+00:00", "createdAt": "2027-02-21T09:00:00+00:00", "version": 0 }
+            """,
         ["/api/erp-crm/opportunities/HQ"] = """
             { "items": [ { "id": 3, "number": "O-000003", "title": "Printing press", "leadId": 7, "amount": 100000, "currency": "EGP", "weighted": 10000, "expectedClose": "2027-06-30", "stageCode": "NEW", "stageKind": "open", "owner": "ann" },
                          { "id": 4, "number": "O-000004", "title": "Paper supply", "customerNumber": "C-001", "amount": 5000.5, "currency": "USD", "weighted": 5000.5, "stageCode": "WON", "stageKind": "won" } ],
@@ -116,12 +135,14 @@ public sealed class FakeApi : HttpMessageHandler
         Calls.Add((request.Method.Method, path));
         Queries.Add(request.RequestUri.Query);
         if (request.Content is not null) BodyOf[path] = request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
-        var created = request.Method == HttpMethod.Post && (path.EndsWith("/stages", StringComparison.Ordinal) || path.EndsWith("/lost-reasons", StringComparison.Ordinal) || path == "/api/erp-crm/leads/HQ" || path == "/api/erp-crm/opportunities/HQ");
+        var created = request.Method == HttpMethod.Post && (path.EndsWith("/stages", StringComparison.Ordinal) || path.EndsWith("/lost-reasons", StringComparison.Ordinal) || path == "/api/erp-crm/leads/HQ" || path == "/api/erp-crm/opportunities/HQ" || path == "/api/erp-crm/activities/HQ");
         // A create answers the new record, not the list the same path gives on GET.
         if (created)
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created)
             {
-                Content = new StringContent(path.EndsWith("/opportunities/HQ", StringComparison.Ordinal)
+                Content = new StringContent(path.EndsWith("/activities/HQ", StringComparison.Ordinal)
+                    ? """{ "id": 9, "number": "A-000009", "companyCode": "HQ", "kind": "task", "subject": "Send offer", "dueDate": "2027-03-10", "leadId": 7, "about": "L-000007", "isDone": false, "isOverdue": false, "createdAt": "2027-03-04T09:00:00+00:00", "version": 0 }"""
+                    : path.EndsWith("/opportunities/HQ", StringComparison.Ordinal)
                     ? """{ "id": 9, "number": "O-000009", "companyCode": "HQ", "title": "New deal", "customerNumber": "C-777", "amount": 250, "currency": "EGP", "probability": 10, "weighted": 25, "stageCode": "NEW", "stageKind": "open", "createdAt": "2027-03-04T09:00:00+00:00", "moves": [], "version": 0 }"""
                     : path.EndsWith("/leads/HQ", StringComparison.Ordinal)
                     ? """{ "id": 9, "number": "L-000009", "companyCode": "HQ", "kind": "person", "name": "New One", "owner": "ann", "status": "new", "createdAt": "2027-03-04T09:00:00+00:00", "statusChangedAt": "2027-03-04T09:00:00+00:00", "contacts": [], "version": 0 }"""
