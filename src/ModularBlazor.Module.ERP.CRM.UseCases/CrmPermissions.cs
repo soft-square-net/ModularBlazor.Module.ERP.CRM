@@ -4,10 +4,14 @@ public static class CrmPermissions
 {
     public const string SetupRead = "erp-crm.setup.read";
     public const string SetupWrite = "erp-crm.setup.write";
+    public const string LeadRead = "erp-crm.lead.read";
+    public const string LeadWrite = "erp-crm.lead.write";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(SetupRead, "View the pipeline stages and lost reasons"),
-        new(SetupWrite, "Create and change pipeline stages and lost reasons") { BlockedWhileActing = true }
+        new(SetupWrite, "Create and change pipeline stages and lost reasons") { BlockedWhileActing = true },
+        new(LeadRead, "View leads and their contacts"),
+        new(LeadWrite, "Create and change leads, and move them between statuses") { BlockedWhileActing = true }
     ];
 }

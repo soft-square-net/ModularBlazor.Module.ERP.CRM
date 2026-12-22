@@ -1,0 +1,372 @@
+@page "/erp-crm/leads"
+@inherits CrmPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Leads of a company: a MudTail data table of the page, a card for the chosen lead with its contacts and status moves, and a form to enter or change one. *@
+
+<PageHeader Title="@L["Leads"]" />
+
+<div class="mud-container cr-page">
+  <header class="cr-header">
+    <label class="cr-field">@L["Company"]
+      <select id="cr-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    <form class="cr-filters" id="cr-filter" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <label class="cr-field">@L["Status"]
+        <select id="cr-f-status" class="mud-input-slot" @bind="_status">
+          <option value="">@L["All"]</option>
+          @foreach (var s in Statuses)
+          {
+            <option value="@s">@StatusText(s)</option>
+          }
+        </select>
+      </label>
+      <label class="cr-field">@L["Search"]<input id="cr-f-search" class="mud-input-slot" dir="auto" maxlength="100" @bind="_search" /></label>
+      <label class="cr-field cr-check"><input id="cr-f-mine" type="checkbox" @bind="_mine" />@L["Only mine"]</label>
+      <button type="submit" id="cr-f-go" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Search"]</button>
+      <button type="button" id="cr-new" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="NewLead" disabled="@(Busy || _company.Length == 0)">@L["New lead"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 cr-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 cr-card" id="cr-leads-card">
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenAsync" EmptyText="@L["No leads."]" />
+    <div class="cr-pager">
+      <span class="cr-muted" id="cr-count">@L["{0} leads", _total]</span>
+      <button type="button" id="cr-prev" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="PreviousAsync" disabled="@(Busy || _skip == 0)">@L["Previous"]</button>
+      <button type="button" id="cr-next" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="NextAsync" disabled="@(Busy || _skip + PageSize >= _total)">@L["Next"]</button>
+    </div>
+  </section>
+
+  @if (_lead is { } lead && _form is null)
+  {
+    <section class="mud-paper mud-elevation-2 cr-card" id="cr-lead-card">
+      <h2 class="mud-typography mud-typography-h6">@lead.Number - @lead.Name - <span id="cr-lead-status">@StatusText(lead.Status)</span></h2>
+      <dl class="cr-facts">
+        <div><dt>@L["Kind"]</dt><dd>@(lead.Kind == "company" ? L["Company"] : L["Person"])</dd></div>
+        @if (lead.OrganizationName is { } organisation) { <div><dt>@L["Organisation"]</dt><dd>@organisation</dd></div> }
+        <div><dt>@L["Source"]</dt><dd>@(lead.Source is null ? "-" : SourceText(lead.Source))</dd></div>
+        <div><dt>@L["Phone"]</dt><dd><bdi dir="ltr">@(lead.Phone ?? "-")</bdi></dd></div>
+        <div><dt>@L["Email"]</dt><dd><bdi dir="ltr">@(lead.Email ?? "-")</bdi></dd></div>
+        <div><dt>@L["Owner"]</dt><dd>@(lead.Owner ?? "-")</dd></div>
+      </dl>
+      @if (lead.Notes is { } notes) { <p class="mud-typography mud-typography-body2" id="cr-lead-notes">@notes</p> }
+      @if (lead.DisqualifiedReason is { } reason) { <p class="mud-typography mud-typography-body2 cr-error" id="cr-lead-reason">@L["Disqualified: {0}", reason]</p> }
+
+      @if (lead.Contacts.Count > 0)
+      {
+        <table class="cr-table" id="cr-contacts">
+          <thead><tr><th>@L["Name"]</th><th>@L["Title"]</th><th>@L["Phone"]</th><th>@L["Email"]</th><th></th></tr></thead>
+          <tbody>
+            @foreach (var c in lead.Contacts)
+            {
+              <tr><td>@c.Name</td><td>@c.Title</td><td><bdi dir="ltr">@c.Phone</bdi></td><td><bdi dir="ltr">@c.Email</bdi></td><td>@(c.IsPrimary ? L["Main contact"] : "")</td></tr>
+            }
+          </tbody>
+        </table>
+      }
+
+      <div class="cr-row-actions">
+        <button type="button" id="cr-edit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="EditLead" disabled="@Busy">@L["Edit"]</button>
+        @if (lead.Status == "new")
+        {
+          <button type="button" id="cr-to-contacted" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick='() => MoveAsync("contacted")' disabled="@Busy">@L["Mark contacted"]</button>
+        }
+        @if (lead.Status is "new" or "contacted")
+        {
+          <button type="button" id="cr-to-qualified" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick='() => MoveAsync("qualified")' disabled="@Busy">@L["Qualify"]</button>
+        }
+        @if (lead.Status == "qualified")
+        {
+          <button type="button" id="cr-to-contacted" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick='() => MoveAsync("contacted")' disabled="@Busy">@L["Back to contacted"]</button>
+        }
+        @if (lead.Status == "disqualified")
+        {
+          <button type="button" id="cr-reopen" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick='() => MoveAsync("new")' disabled="@Busy">@L["Reopen"]</button>
+        }
+        else if (!_disqualifying)
+        {
+          <button type="button" id="cr-disqualify" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _disqualifying = true" disabled="@Busy">@L["Disqualify"]</button>
+        }
+      </div>
+      @if (_disqualifying)
+      {
+        <form class="cr-form cr-status" id="cr-dq-form" @onsubmit="DisqualifyAsync" @onsubmit:preventDefault>
+          <label class="cr-field" style="grid-column: 1 / -1">@L["Why is it not worth following?"]<input id="cr-dq-reason" class="mud-input-slot" dir="auto" maxlength="500" required @bind="_reason" /></label>
+          <div class="cr-row-actions">
+            <button type="submit" id="cr-dq-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Disqualify"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _disqualifying = false">@L["Cancel"]</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+
+  @if (_form is { } f)
+  {
+    <section class="mud-paper mud-elevation-2 cr-card" id="cr-form-card">
+      <h2 class="mud-typography mud-typography-h6">@(f.Version is null ? L["New lead"] : L["Change the lead"])</h2>
+      @* Plain inputs: MudTail has no form components yet. *@
+      <form class="cr-form" id="cr-l-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <label class="cr-field">@L["Kind"]
+          <select id="cr-l-kind" class="mud-input-slot" @bind="f.Kind">
+            <option value="person">@L["Person"]</option>
+            <option value="company">@L["Company"]</option>
+          </select>
+        </label>
+        <label class="cr-field">@L["Name"]<input id="cr-l-name" class="mud-input-slot" dir="auto" required maxlength="200" @bind="f.Name" /></label>
+        @if (f.Kind == "person")
+        {
+          <label class="cr-field">@L["Organisation"]<input id="cr-l-org" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.OrganizationName" /></label>
+        }
+        <label class="cr-field">@L["Source"]
+          <select id="cr-l-source" class="mud-input-slot" @bind="f.Source">
+            <option value="">-</option>
+            @foreach (var s in Sources)
+            {
+              <option value="@s">@SourceText(s)</option>
+            }
+          </select>
+        </label>
+        <label class="cr-field">@L["Phone"]<input id="cr-l-phone" class="mud-input-slot" dir="ltr" maxlength="30" @bind="f.Phone" /></label>
+        <label class="cr-field">@L["Email"]<input id="cr-l-email" type="email" class="mud-input-slot" dir="ltr" maxlength="254" @bind="f.Email" /></label>
+        <label class="cr-field">@L["Owner"]<input id="cr-l-owner" class="mud-input-slot" dir="ltr" maxlength="100" @bind="f.Owner" /></label>
+        <label class="cr-field" style="grid-column: 1 / -1">@L["Notes"]<textarea id="cr-l-notes" class="mud-input-slot" dir="auto" rows="3" maxlength="2000" @bind="f.Notes"></textarea></label>
+
+        <fieldset class="cr-contacts" style="grid-column: 1 / -1">
+          <legend>@L["Contacts"]</legend>
+          @for (var i = 0; i < f.Contacts.Count; i++)
+          {
+            var c = f.Contacts[i];
+            var index = i;
+            <div class="cr-contact" data-index="@i">
+              <input class="mud-input-slot cr-c-name" placeholder="@L["Name"]" dir="auto" maxlength="200" @bind="c.Name" />
+              <input class="mud-input-slot cr-c-title" placeholder="@L["Title"]" dir="auto" maxlength="100" @bind="c.Title" />
+              <input class="mud-input-slot cr-c-phone" placeholder="@L["Phone"]" dir="ltr" maxlength="30" @bind="c.Phone" />
+              <input class="mud-input-slot cr-c-email" placeholder="@L["Email"]" type="email" dir="ltr" maxlength="254" @bind="c.Email" />
+              <label class="cr-field cr-check"><input class="cr-c-primary" type="checkbox" checked="@c.IsPrimary" @onchange="e => SetPrimary(index, e.Value is true)" />@L["Main contact"]</label>
+              <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small cr-c-remove" @onclick="() => f.Contacts.RemoveAt(index)">@L["Remove"]</button>
+            </div>
+          }
+          <button type="button" id="cr-c-add" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => f.Contacts.Add(new ContactForm())" disabled="@(f.Contacts.Count >= 20)">@L["Add a contact"]</button>
+        </fieldset>
+
+        <div class="cr-row-actions">
+          <button type="submit" id="cr-l-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+@code {
+  private const int PageSize = 25;
+  private static readonly string[] Statuses = ["new", "contacted", "qualified", "disqualified"];
+  private static readonly string[] Sources = ["web", "referral", "call", "event", "social", "other"];
+
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class ContactForm
+  {
+    public string Name { get; set; } = "";
+    public string? Title { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public bool IsPrimary { get; set; }
+  }
+
+  private sealed class LeadForm
+  {
+    public int? Id { get; init; }
+    public int? Version { get; init; }
+    public string Kind { get; set; } = "person";
+    public string Name { get; set; } = "";
+    public string? OrganizationName { get; set; }
+    public string Source { get; set; } = "";
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? Owner { get; set; }
+    public string? Notes { get; set; }
+    public List<ContactForm> Contacts { get; set; } = [];
+  }
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private string _status = "";
+  private string _search = "";
+  private bool _mine;
+  private int _skip;
+  private int _total;
+  private LeadDto? _lead;
+  private LeadForm? _form;
+  private bool _disqualifying;
+  private string _reason = "";
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "number", title = L["Number"].Value, width = "110px" },
+    new { key = "name", title = L["Name"].Value },
+    new { key = "source", title = L["Source"].Value, width = "120px" },
+    new { key = "owner", title = L["Owner"].Value, width = "160px" },
+    new { key = "status", title = L["Status"].Value, width = "130px" },
+    new { key = "created", title = L["Entered"].Value, width = "120px" },
+  ];
+
+  private string StatusText(string status) => status switch
+  {
+    "contacted" => L["Contacted"].Value,
+    "qualified" => L["Qualified"].Value,
+    "disqualified" => L["Disqualified"].Value,
+    _ => L["New"].Value
+  };
+
+  private string SourceText(string source) => source switch
+  {
+    "web" => L["Website"].Value,
+    "referral" => L["Referral"].Value,
+    "call" => L["Phone call"].Value,
+    "event" => L["Event"].Value,
+    "social" => L["Social media"].Value,
+    _ => L["Other"].Value
+  };
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+      });
+      await LoadAsync();
+    }
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(ReadAsync);
+  }
+
+  private async Task ReadAsync()
+  {
+    var page = await Api.ListLeadsAsync(_company, string.IsNullOrEmpty(_status) ? null : _status, _mine ? "me" : null, string.IsNullOrWhiteSpace(_search) ? null : _search, _skip, PageSize);
+    _total = page.Total;
+    _rows = [.. page.Items.Select(l => (object)new
+    {
+      id = l.Id.ToString(CultureInfo.InvariantCulture), number = l.Number, name = l.OrganizationName is { Length: > 0 } org ? $"{l.Name} ({org})" : l.Name,
+      source = l.Source is null ? "" : SourceText(l.Source), owner = l.Owner ?? "", status = StatusText(l.Status), created = l.CreatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+    })];
+    StateHasChanged();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    _skip = 0;
+    _lead = null;
+    _form = null;
+    await LoadAsync();
+  }
+
+  private async Task SearchAsync()
+  {
+    _skip = 0;
+    await LoadAsync();
+  }
+
+  private async Task PreviousAsync()
+  {
+    _skip = Math.Max(0, _skip - PageSize);
+    await LoadAsync();
+  }
+
+  private async Task NextAsync()
+  {
+    _skip += PageSize;
+    await LoadAsync();
+  }
+
+  private async Task OpenAsync(string id)
+  {
+    if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) return;
+    await RunAsync(async () =>
+    {
+      _lead = await Api.GetLeadAsync(_company, number);
+      _form = null;
+      _disqualifying = false;
+    });
+  }
+
+  private void NewLead() => (_form, _lead) = (new LeadForm(), null);
+
+  private void EditLead()
+  {
+    if (_lead is not { } l) return;
+    _form = new LeadForm
+    {
+      Id = l.Id, Version = l.Version, Kind = l.Kind, Name = l.Name, OrganizationName = l.OrganizationName, Source = l.Source ?? "", Phone = l.Phone, Email = l.Email, Owner = l.Owner, Notes = l.Notes,
+      Contacts = [.. l.Contacts.Select(c => new ContactForm { Name = c.Name, Title = c.Title, Phone = c.Phone, Email = c.Email, IsPrimary = c.IsPrimary })]
+    };
+  }
+
+  private void SetPrimary(int index, bool on)
+  {
+    if (_form is null) return;
+    for (var i = 0; i < _form.Contacts.Count; i++) _form.Contacts[i].IsPrimary = on && i == index;
+  }
+
+  private async Task SaveAsync() => await RunAsync(async () =>
+  {
+    if (_form is not { } f) return;
+    var input = new LeadInput
+    {
+      Kind = f.Kind, Name = f.Name, OrganizationName = f.Kind == "person" ? f.OrganizationName : null, Source = f.Source.Length == 0 ? null : f.Source, Phone = f.Phone, Email = f.Email,
+      Owner = f.Owner, Notes = f.Notes,
+      Contacts = [.. f.Contacts.Select(c => new ContactInput { Name = c.Name, Title = c.Title, Phone = c.Phone, Email = c.Email, IsPrimary = c.IsPrimary })]
+    };
+    _lead = f.Version is null
+      ? await Api.CreateLeadAsync(_company, input)
+      : await Api.UpdateLeadAsync(_company, f.Id!.Value, new LeadEdit { Version = f.Version.Value, Input = input });
+    _form = null;
+    await ReadAsync();
+    await MudTail.ToastAsync(L["Saved."], "success");
+  });
+
+  private async Task MoveAsync(string status) => await RunAsync(async () =>
+  {
+    if (_lead is not { } l) return;
+    _lead = await Api.ChangeLeadStatusAsync(_company, l.Id, new StatusChange { Version = l.Version, Status = status });
+    await ReadAsync();
+    await MudTail.ToastAsync(L["Saved."], "success");
+  });
+
+  private async Task DisqualifyAsync() => await RunAsync(async () =>
+  {
+    if (_lead is not { } l) return;
+    _lead = await Api.ChangeLeadStatusAsync(_company, l.Id, new StatusChange { Version = l.Version, Status = "disqualified", Reason = _reason });
+    _disqualifying = false;
+    _reason = "";
+    await ReadAsync();
+    await MudTail.ToastAsync(L["Saved."], "success");
+  });
+}

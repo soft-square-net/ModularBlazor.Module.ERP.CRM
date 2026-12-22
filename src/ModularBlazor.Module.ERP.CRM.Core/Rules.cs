@@ -24,6 +24,26 @@ public static class Rules
         return value.Length <= max ? value : throw new DomainException($"A {what} is at most {max} characters.");
     }
 
+    /// <summary>A phone number as people write it: digits with + - ( ) and spaces, 5 to 30 characters. Null when empty.</summary>
+    public static string? Phone(string? phone)
+    {
+        var value = phone?.Trim() ?? "";
+        if (value.Length == 0) return null;
+        return value.Length is >= 5 and <= 30 && value.All(c => char.IsAsciiDigit(c) || c is '+' or '-' or '(' or ')' or ' ') && value.Count(char.IsAsciiDigit) >= 5
+            ? value
+            : throw new DomainException("A phone number has 5 to 30 characters: digits, spaces and + - ( ).");
+    }
+
+    /// <summary>An e-mail address: one @ with something either side and a dot after it, no spaces, at most 254 characters. Null when empty.</summary>
+    public static string? Email(string? email)
+    {
+        var value = email?.Trim() ?? "";
+        if (value.Length == 0) return null;
+        var at = value.IndexOf('@');
+        var ok = value.Length <= 254 && at > 0 && at == value.LastIndexOf('@') && value.IndexOf('.', at) > at + 1 && !value.EndsWith('.') && !value.Any(char.IsWhiteSpace);
+        return ok ? value : throw new DomainException("That e-mail address is not valid.");
+    }
+
     /// <summary>The English and Arabic names; one of them may be left out and takes the other.</summary>
     public static (string En, string Ar) Names(string? nameEn, string? nameAr)
     {
