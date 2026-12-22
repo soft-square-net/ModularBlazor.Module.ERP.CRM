@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Unit tests of Core (aggregate rules) and UseCases (handlers, with NSubstitute for the repositories and the
+       platform's IAccessScopes / IGrantStore). No database, no host. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ModularBlazor.Module.ERP.CRM.Core\ModularBlazor.Module.ERP.CRM.Core.csproj" />
+    <ProjectReference Include="..\..\src\ModularBlazor.Module.ERP.CRM.UseCases\ModularBlazor.Module.ERP.CRM.UseCases.csproj" />
+  </ItemGroup>
+
+</Project>

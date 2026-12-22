@@ -1,0 +1,242 @@
+@page "/erp-crm/setup"
+@inherits CrmPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Pipeline setup of a company: the stages an opportunity goes through, and the reasons a deal can be lost. *@
+
+<PageHeader Title="@L["Pipeline setup"]" />
+
+<div class="mud-container cr-page">
+  <header class="cr-header">
+    <label class="cr-field">@L["Company"]
+      <select id="cr-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 cr-error" role="alert">@Error</p>
+  }
+
+  @* Plain tables and inputs below: MudTail has no list component with row actions and no form components yet. *@
+  <section class="mud-paper mud-elevation-2 cr-card" id="cr-stages-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Pipeline stages"]</h2>
+    @if (_stages.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 cr-muted" id="cr-no-stages">@L["No stages yet. Use the default pipeline or add your own."]</p>
+      <button type="button" id="cr-defaults" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="UseDefaultsAsync" disabled="@(Busy || _company.Length == 0)">@L["Use the default pipeline"]</button>
+    }
+    else
+    {
+      <table class="cr-table" id="cr-stages">
+        <thead><tr><th>@L["Order"]</th><th>@L["Code"]</th><th>@L["Name"]</th><th>@L["Kind"]</th><th>@L["Chance of winning"]</th><th>@L["Status"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var s in _stages)
+          {
+            <tr data-code="@s.Code" class="@(s.IsActive ? "" : "cr-inactive")">
+              <td>@s.Order</td><td>@s.Code</td><td>@Name(s.NameEn, s.NameAr)</td>
+              <td>@KindText(s.Kind)</td>
+              <td><bdi dir="ltr">@s.Probability.ToString("0.##", CultureInfo.InvariantCulture)%</bdi></td>
+              <td>@(s.IsActive ? L["Active"] : L["Inactive"])</td>
+              <td class="cr-row-actions-cell"><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small cr-s-edit" @onclick="() => EditStage(s)" disabled="@Busy">@L["Edit"]</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (_stage is { } f)
+    {
+      <form class="cr-form cr-status" id="cr-s-form" @onsubmit="SaveStageAsync" @onsubmit:preventDefault>
+        @if (f.Version is null)
+        {
+          <label class="cr-field">@L["Code"]<input id="cr-s-code" class="mud-input-slot" dir="ltr" required maxlength="20" @bind="f.Code" /></label>
+        }
+        <label class="cr-field">@L["Name in English"]<input id="cr-s-en" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.NameEn" /></label>
+        <label class="cr-field">@L["Name in Arabic"]<input id="cr-s-ar" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.NameAr" /></label>
+        <label class="cr-field">@L["Kind"]
+          <select id="cr-s-kind" class="mud-input-slot" @bind="f.Kind">
+            <option value="open">@L["Open"]</option>
+            <option value="won">@L["Won"]</option>
+            <option value="lost">@L["Lost"]</option>
+          </select>
+        </label>
+        <label class="cr-field">@L["Order"]<input id="cr-s-order" type="number" min="1" max="9999" class="mud-input-slot" dir="ltr" @bind="f.Order" /></label>
+        @if (f.Kind == "open")
+        {
+          <label class="cr-field">@L["Chance of winning (%)"]<input id="cr-s-prob" type="number" min="0" max="100" step="0.01" class="mud-input-slot" dir="ltr" @bind="f.Probability" /></label>
+        }
+        @if (f.Version is not null)
+        {
+          <label class="cr-field cr-check"><input id="cr-s-active" type="checkbox" @bind="f.IsActive" />@L["Active"]</label>
+        }
+        <div class="cr-row-actions">
+          <button type="submit" id="cr-s-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _stage = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    }
+    else if (_stages.Count > 0)
+    {
+      <button type="button" id="cr-s-new" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="NewStage" disabled="@(Busy || _company.Length == 0)">@L["New stage"]</button>
+    }
+  </section>
+
+  <section class="mud-paper mud-elevation-2 cr-card" id="cr-reasons-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Lost reasons"]</h2>
+    @if (_reasons.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 cr-muted" id="cr-no-reasons">@L["No lost reasons yet."]</p>
+    }
+    else
+    {
+      <table class="cr-table" id="cr-reasons">
+        <thead><tr><th>@L["Code"]</th><th>@L["Name"]</th><th>@L["Status"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var r in _reasons)
+          {
+            <tr data-code="@r.Code" class="@(r.IsActive ? "" : "cr-inactive")">
+              <td>@r.Code</td><td>@Name(r.NameEn, r.NameAr)</td>
+              <td>@(r.IsActive ? L["Active"] : L["Inactive"])</td>
+              <td class="cr-row-actions-cell"><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small cr-r-edit" @onclick="() => EditReason(r)" disabled="@Busy">@L["Edit"]</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (_reason is { } g)
+    {
+      <form class="cr-form cr-status" id="cr-r-form" @onsubmit="SaveReasonAsync" @onsubmit:preventDefault>
+        @if (g.Version is null)
+        {
+          <label class="cr-field">@L["Code"]<input id="cr-r-code" class="mud-input-slot" dir="ltr" required maxlength="20" @bind="g.Code" /></label>
+        }
+        <label class="cr-field">@L["Name in English"]<input id="cr-r-en" class="mud-input-slot" dir="auto" maxlength="200" @bind="g.NameEn" /></label>
+        <label class="cr-field">@L["Name in Arabic"]<input id="cr-r-ar" class="mud-input-slot" dir="auto" maxlength="200" @bind="g.NameAr" /></label>
+        @if (g.Version is not null)
+        {
+          <label class="cr-field cr-check"><input id="cr-r-active" type="checkbox" @bind="g.IsActive" />@L["Active"]</label>
+        }
+        <div class="cr-row-actions">
+          <button type="submit" id="cr-r-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _reason = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    }
+    else
+    {
+      <button type="button" id="cr-r-new" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="NewReason" disabled="@(Busy || _company.Length == 0)">@L["New lost reason"]</button>
+    }
+  </section>
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class StageForm
+  {
+    public int? Version { get; init; }
+    public string Code { get; set; } = "";
+    public string NameEn { get; set; } = "";
+    public string NameAr { get; set; } = "";
+    public string Kind { get; set; } = "open";
+    public int Order { get; set; } = 1;
+    public decimal Probability { get; set; }
+    public bool IsActive { get; set; } = true;
+  }
+
+  private sealed class ReasonForm
+  {
+    public int? Version { get; init; }
+    public string Code { get; set; } = "";
+    public string NameEn { get; set; } = "";
+    public string NameAr { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+  }
+
+  private List<Company> _companies = [];
+  private List<StageDto> _stages = [];
+  private List<LostReasonDto> _reasons = [];
+  private StageForm? _stage;
+  private ReasonForm? _reason;
+  private string _company = "";
+
+  private string KindText(string kind) => kind switch { "won" => L["Won"].Value, "lost" => L["Lost"].Value, _ => L["Open"].Value };
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(ReadAsync);
+  }
+
+  private async Task ReadAsync()
+  {
+    _stages = [.. await Api.ListStagesAsync(_company)];
+    _reasons = [.. await Api.ListLostReasonsAsync(_company)];
+    _stage = null;
+    _reason = null;
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    await LoadAsync();
+  }
+
+  private async Task UseDefaultsAsync() => await RunAsync(async () =>
+  {
+    var made = await Api.UseDefaultsAsync(_company);
+    _stages = [.. made.Stages];
+    _reasons = [.. made.LostReasons];
+    await MudTail.ToastAsync(L["Saved."], "success");
+  });
+
+  private void NewStage() => _stage = new StageForm { Order = _stages.Count == 0 ? 1 : _stages.Max(s => s.Order) + 1 };
+
+  private void EditStage(StageDto s) => _stage = new StageForm
+  {
+    Version = s.Version, Code = s.Code, NameEn = s.NameEn, NameAr = s.NameAr, Kind = s.Kind, Order = s.Order, Probability = s.Probability, IsActive = s.IsActive
+  };
+
+  private async Task SaveStageAsync() => await RunAsync(async () =>
+  {
+    if (_stage is not { } f) return;
+    var input = new StageInput { NameEn = f.NameEn, NameAr = f.NameAr, Kind = f.Kind, Order = f.Order, Probability = f.Probability };
+    if (f.Version is null) await Api.CreateStageAsync(_company, new NewStage { Code = f.Code, Input = input });
+    else await Api.UpdateStageAsync(_company, f.Code, new StageEdit { Version = f.Version.Value, Input = input, IsActive = f.IsActive });
+    await ReadAsync();
+    await MudTail.ToastAsync(L["Saved."], "success");
+  });
+
+  private void NewReason() => _reason = new ReasonForm();
+
+  private void EditReason(LostReasonDto r) => _reason = new ReasonForm { Version = r.Version, Code = r.Code, NameEn = r.NameEn, NameAr = r.NameAr, IsActive = r.IsActive };
+
+  private async Task SaveReasonAsync() => await RunAsync(async () =>
+  {
+    if (_reason is not { } g) return;
+    var input = new LostReasonInput { NameEn = g.NameEn, NameAr = g.NameAr };
+    if (g.Version is null) await Api.CreateLostReasonAsync(_company, new NewReason { Code = g.Code, Input = input });
+    else await Api.UpdateLostReasonAsync(_company, g.Code, new ReasonEdit { Version = g.Version.Value, Input = input, IsActive = g.IsActive });
+    await ReadAsync();
+    await MudTail.ToastAsync(L["Saved."], "success");
+  });
+}
