@@ -10,6 +10,7 @@ public sealed class CrmRoutes : ICarterModule
         // Problem details for domain rules and lost races, on the module's own groups (module code, unloads with it).
         // One tag keeps one typed client (CrmClient) for the module.
         SetupEndpoints.Map(app.MapGroup("/setup").WithTags("Crm").AddEndpointFilter<CrmProblemsFilter>());
+        OpportunityEndpoints.Map(app.MapGroup("/opportunities").WithTags("Crm").AddEndpointFilter<CrmProblemsFilter>());
         LeadEndpoints.Map(app.MapGroup("/leads").WithTags("Crm").AddEndpointFilter<CrmProblemsFilter>());
     }
 }

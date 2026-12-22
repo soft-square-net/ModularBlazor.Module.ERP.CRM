@@ -1,0 +1,364 @@
+@page "/erp-crm/opportunities"
+@inherits CrmPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Opportunities of a company: a MudTail data table of the page, a card for the chosen one with its stage history and a move form, and a form to enter or change one. *@
+
+<PageHeader Title="@L["Opportunities"]" />
+
+<div class="mud-container cr-page">
+  <header class="cr-header">
+    <label class="cr-field">@L["Company"]
+      <select id="cr-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    <form class="cr-filters" id="cr-filter" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <label class="cr-field">@L["Stage"]
+        <select id="cr-f-stage" class="mud-input-slot" @bind="_stage">
+          <option value="">@L["All"]</option>
+          @foreach (var s in _stages)
+          {
+            <option value="@s.Code">@Name(s.NameEn, s.NameAr)</option>
+          }
+        </select>
+      </label>
+      <label class="cr-field">@L["Status"]
+        <select id="cr-f-status" class="mud-input-slot" @bind="_status">
+          <option value="">@L["All"]</option>
+          <option value="open">@L["Open"]</option>
+          <option value="won">@L["Won"]</option>
+          <option value="lost">@L["Lost"]</option>
+        </select>
+      </label>
+      <label class="cr-field">@L["Search"]<input id="cr-f-search" class="mud-input-slot" dir="auto" maxlength="100" @bind="_search" /></label>
+      <label class="cr-field cr-check"><input id="cr-f-mine" type="checkbox" @bind="_mine" />@L["Only mine"]</label>
+      <button type="submit" id="cr-f-go" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Search"]</button>
+      <button type="button" id="cr-new" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="NewOpportunity" disabled="@(Busy || _company.Length == 0)">@L["New opportunity"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 cr-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 cr-card" id="cr-opps-card">
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenAsync" EmptyText="@L["No opportunities."]" />
+    <div class="cr-pager">
+      <span class="cr-muted" id="cr-count">@L["{0} opportunities", _total]</span>
+      <button type="button" id="cr-prev" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="PreviousAsync" disabled="@(Busy || _skip == 0)">@L["Previous"]</button>
+      <button type="button" id="cr-next" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="NextAsync" disabled="@(Busy || _skip + PageSize >= _total)">@L["Next"]</button>
+    </div>
+  </section>
+
+  @if (_opp is { } o && _form is null)
+  {
+    <section class="mud-paper mud-elevation-2 cr-card" id="cr-opp-card">
+      <h2 class="mud-typography mud-typography-h6">@o.Number - @o.Title - <span id="cr-opp-stage">@StageName(o.StageCode)</span></h2>
+      <dl class="cr-facts">
+        <div><dt>@L["For"]</dt><dd id="cr-opp-for">@(o.LeadId is not null ? L["Lead: {0}", o.LeadName ?? o.LeadId.ToString()!] : L["Customer: {0}", o.CustomerNumber ?? ""])</dd></div>
+        <div><dt>@L["Amount"]</dt><dd><bdi dir="ltr" id="cr-opp-amount">@Money(o.Amount, o.Currency)</bdi></dd></div>
+        <div><dt>@L["Chance"]</dt><dd><bdi dir="ltr">@o.Probability.ToString("0.##", CultureInfo.InvariantCulture)%</bdi></dd></div>
+        <div><dt>@L["Weighted amount"]</dt><dd><bdi dir="ltr" id="cr-opp-weighted">@Money(o.Weighted, o.Currency)</bdi></dd></div>
+        <div><dt>@L["Expected close"]</dt><dd>@(o.ExpectedClose?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "-")</dd></div>
+        <div><dt>@L["Owner"]</dt><dd>@(o.Owner ?? "-")</dd></div>
+      </dl>
+      @if (o.Notes is { } notes) { <p class="mud-typography mud-typography-body2" id="cr-opp-notes">@notes</p> }
+      @if (o.LostReasonCode is { } lostCode) { <p class="mud-typography mud-typography-body2 cr-error" id="cr-opp-lost">@L["Lost: {0}", ReasonName(lostCode)]</p> }
+
+      <table class="cr-table" id="cr-moves">
+        <thead><tr><th>@L["When"]</th><th>@L["From"]</th><th>@L["To"]</th><th>@L["By"]</th><th>@L["Note"]</th></tr></thead>
+        <tbody>
+          @foreach (var m in o.Moves)
+          {
+            <tr><td>@m.At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td><td>@(m.FromStage is null ? "-" : StageName(m.FromStage))</td><td>@StageName(m.ToStage)</td><td>@m.By</td><td>@m.Note</td></tr>
+          }
+        </tbody>
+      </table>
+
+      @* Plain inputs: MudTail has no form components yet. *@
+      <form class="cr-form cr-status" id="cr-move-form" @onsubmit="MoveAsync" @onsubmit:preventDefault>
+        <label class="cr-field">@L["Move to"]
+          <select id="cr-m-stage" class="mud-input-slot" @bind="_moveStage">
+            <option value="">-</option>
+            @foreach (var s in _stages.Where(s => s.IsActive && s.Code != o.StageCode))
+            {
+              <option value="@s.Code">@Name(s.NameEn, s.NameAr)</option>
+            }
+          </select>
+        </label>
+        @if (MovingToLost)
+        {
+          <label class="cr-field">@L["Why was it lost?"]
+            <select id="cr-m-reason" class="mud-input-slot" @bind="_moveReason">
+              <option value="">-</option>
+              @foreach (var r in _reasons.Where(r => r.IsActive))
+              {
+                <option value="@r.Code">@Name(r.NameEn, r.NameAr)</option>
+              }
+            </select>
+          </label>
+        }
+        <label class="cr-field">@L["Note"]<input id="cr-m-note" class="mud-input-slot" dir="auto" maxlength="500" @bind="_moveNote" /></label>
+        <div class="cr-row-actions">
+          <button type="submit" id="cr-m-go" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || _moveStage.Length == 0)">@L["Move"]</button>
+          <button type="button" id="cr-edit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="EditOpportunity" disabled="@Busy">@L["Edit"]</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (_form is { } f)
+  {
+    <section class="mud-paper mud-elevation-2 cr-card" id="cr-form-card">
+      <h2 class="mud-typography mud-typography-h6">@(f.Version is null ? L["New opportunity"] : L["Change the opportunity"])</h2>
+      <form class="cr-form" id="cr-o-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <label class="cr-field">@L["Title"]<input id="cr-o-title" class="mud-input-slot" dir="auto" required maxlength="200" @bind="f.Title" /></label>
+        @if (f.Version is null)
+        {
+          <label class="cr-field">@L["For"]
+            <select id="cr-o-for" class="mud-input-slot" @bind="f.Who">
+              <option value="lead">@L["A lead"]</option>
+              <option value="customer">@L["An existing customer"]</option>
+            </select>
+          </label>
+        }
+        @if (f.Version is null && !f.ForCustomer)
+        {
+          <label class="cr-field">@L["Lead"]
+            <select id="cr-o-lead" class="mud-input-slot" @bind="f.LeadId">
+              <option value="0">-</option>
+              @foreach (var l in _leads)
+              {
+                <option value="@l.Id">@l.Number - @l.Name</option>
+              }
+            </select>
+          </label>
+        }
+        @if (f.ForCustomer)
+        {
+          <label class="cr-field">@L["Customer number"]<input id="cr-o-customer" class="mud-input-slot" dir="ltr" maxlength="20" @bind="f.CustomerNumber" /></label>
+        }
+        <label class="cr-field">@L["Amount"]<input id="cr-o-amount" type="number" step="0.01" min="0" class="mud-input-slot" dir="ltr" @bind="f.Amount" /></label>
+        <label class="cr-field">@L["Currency"]<input id="cr-o-currency" class="mud-input-slot" dir="ltr" maxlength="3" placeholder="@_baseCurrency" @bind="f.Currency" /></label>
+        <label class="cr-field">@L["Expected close"]<input id="cr-o-close" type="date" class="mud-input-slot" dir="ltr" @bind="f.ExpectedClose" /></label>
+        <label class="cr-field">@L["Owner"]<input id="cr-o-owner" class="mud-input-slot" dir="ltr" maxlength="100" @bind="f.Owner" /></label>
+        @if (f.Version is null)
+        {
+          <label class="cr-field">@L["Stage"]
+            <select id="cr-o-stage" class="mud-input-slot" @bind="f.Stage">
+              <option value="">@L["First open stage"]</option>
+              @foreach (var s in _stages.Where(s => s.IsActive))
+              {
+                <option value="@s.Code">@Name(s.NameEn, s.NameAr)</option>
+              }
+            </select>
+          </label>
+        }
+        <label class="cr-field" style="grid-column: 1 / -1">@L["Notes"]<textarea id="cr-o-notes" class="mud-input-slot" dir="auto" rows="3" maxlength="2000" @bind="f.Notes"></textarea></label>
+        <div class="cr-row-actions">
+          <button type="submit" id="cr-o-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+@code {
+  private const int PageSize = 25;
+
+  private sealed record Company(string Code, string NameEn, string NameAr, string BaseCurrency);
+
+  private sealed class OppForm
+  {
+    public int? Id { get; init; }
+    public int? Version { get; init; }
+    public string Title { get; set; } = "";
+    public string Who { get; set; } = "lead";
+    public bool ForCustomer => Who == "customer";
+    public int LeadId { get; set; }
+    public string? CustomerNumber { get; set; }
+    public decimal Amount { get; set; }
+    public string? Currency { get; set; }
+    public DateOnly? ExpectedClose { get; set; }
+    public string? Owner { get; set; }
+    public string Stage { get; set; } = "";
+    public string? Notes { get; set; }
+    public int? EditLeadId { get; init; }
+  }
+
+  private List<Company> _companies = [];
+  private IReadOnlyList<StageDto> _stages = [];
+  private IReadOnlyList<LostReasonDto> _reasons = [];
+  private IReadOnlyList<LeadSummaryDto> _leads = [];
+  private string _company = "";
+  private string _baseCurrency = "";
+  private string _stage = "";
+  private string _status = "";
+  private string _search = "";
+  private bool _mine;
+  private int _skip;
+  private int _total;
+  private OpportunityDto? _opp;
+  private OppForm? _form;
+  private string _moveStage = "";
+  private string _moveReason = "";
+  private string _moveNote = "";
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+
+  private bool MovingToLost => _stages.Any(s => s.Code == _moveStage && s.Kind == "lost");
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "number", title = L["Number"].Value, width = "110px" },
+    new { key = "title", title = L["Title"].Value },
+    new { key = "amount", title = L["Amount"].Value, width = "150px" },
+    new { key = "weighted", title = L["Weighted amount"].Value, width = "150px" },
+    new { key = "stage", title = L["Stage"].Value, width = "150px" },
+    new { key = "close", title = L["Expected close"].Value, width = "120px" },
+    new { key = "owner", title = L["Owner"].Value, width = "140px" },
+  ];
+
+  private static string Money(decimal amount, string currency) => $"{amount.ToString("N2", CultureInfo.InvariantCulture)} {currency}";
+
+  private string StageName(string code) => _stages.FirstOrDefault(s => s.Code == code) is { } s ? Name(s.NameEn, s.NameAr) : code;
+
+  private string ReasonName(string code) => _reasons.FirstOrDefault(r => r.Code == code) is { } r ? Name(r.NameEn, r.NameAr) : code;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+        await LoadSetupAsync();
+      });
+      await LoadAsync();
+    }
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  /// <summary>The company's stages, lost reasons and open leads (for the form's choices) and its currency.</summary>
+  private async Task LoadSetupAsync()
+  {
+    if (_company.Length == 0) return;
+    _baseCurrency = _companies.FirstOrDefault(c => c.Code == _company)?.BaseCurrency ?? "";
+    _stages = await Api.ListStagesAsync(_company);
+    _reasons = await Api.ListLostReasonsAsync(_company);
+    _leads = (await Api.ListLeadsAsync(_company, null, null, null, 0, 100)).Items.Where(l => l.Status != "disqualified").ToList();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(ReadAsync);
+  }
+
+  private async Task ReadAsync()
+  {
+    var page = await Api.ListOpportunitiesAsync(_company, string.IsNullOrEmpty(_stage) ? null : _stage, string.IsNullOrEmpty(_status) ? null : _status, _mine ? "me" : null,
+      string.IsNullOrWhiteSpace(_search) ? null : _search, null, _skip, PageSize);
+    _total = page.Total;
+    _rows = [.. page.Items.Select(o => (object)new
+    {
+      id = o.Id.ToString(CultureInfo.InvariantCulture), number = o.Number, title = o.Title, amount = Money(o.Amount, o.Currency), weighted = Money(o.Weighted, o.Currency),
+      stage = StageName(o.StageCode), close = o.ExpectedClose?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", owner = o.Owner ?? "",
+    })];
+    StateHasChanged();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    _skip = 0;
+    _opp = null;
+    _form = null;
+    _stage = "";
+    await RunAsync(LoadSetupAsync);
+    await LoadAsync();
+  }
+
+  private async Task SearchAsync()
+  {
+    _skip = 0;
+    await LoadAsync();
+  }
+
+  private async Task PreviousAsync()
+  {
+    _skip = Math.Max(0, _skip - PageSize);
+    await LoadAsync();
+  }
+
+  private async Task NextAsync()
+  {
+    _skip += PageSize;
+    await LoadAsync();
+  }
+
+  private async Task OpenAsync(string id)
+  {
+    if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) return;
+    await RunAsync(async () =>
+    {
+      _opp = await Api.GetOpportunityAsync(_company, number);
+      _form = null;
+      (_moveStage, _moveReason, _moveNote) = ("", "", "");
+    });
+  }
+
+  private void NewOpportunity() => (_form, _opp) = (new OppForm(), null);
+
+  private void EditOpportunity()
+  {
+    if (_opp is not { } o) return;
+    _form = new OppForm
+    {
+      Id = o.Id, Version = o.Version, Title = o.Title, Who = o.CustomerNumber is not null ? "customer" : "lead", EditLeadId = o.LeadId, CustomerNumber = o.CustomerNumber, Amount = o.Amount,
+      Currency = o.Currency, ExpectedClose = o.ExpectedClose, Owner = o.Owner, Notes = o.Notes
+    };
+  }
+
+  private async Task SaveAsync() => await RunAsync(async () =>
+  {
+    if (_form is not { } f) return;
+    var input = new OpportunityInput
+    {
+      Title = f.Title, LeadId = f.Version is null ? (f.ForCustomer || f.LeadId == 0 ? null : f.LeadId) : f.EditLeadId, CustomerNumber = f.ForCustomer ? f.CustomerNumber : null,
+      Amount = f.Amount, Currency = string.IsNullOrWhiteSpace(f.Currency) ? null : f.Currency, ExpectedClose = f.ExpectedClose, Owner = f.Owner, Notes = f.Notes,
+      Stage = f.Stage.Length == 0 ? null : f.Stage
+    };
+    _opp = f.Version is null
+      ? await Api.CreateOpportunityAsync(_company, input)
+      : await Api.UpdateOpportunityAsync(_company, f.Id!.Value, new OpportunityEdit { Version = f.Version.Value, Input = input });
+    _form = null;
+    if (input.LeadId is not null) _leads = (await Api.ListLeadsAsync(_company, null, null, null, 0, 100)).Items.Where(l => l.Status != "disqualified").ToList();
+    await ReadAsync();
+    await MudTail.ToastAsync(L["Saved."], "success");
+  });
+
+  private async Task MoveAsync() => await RunAsync(async () =>
+  {
+    if (_opp is not { } o || _moveStage.Length == 0) return;
+    _opp = await Api.MoveOpportunityAsync(_company, o.Id, new StageChange
+    {
+      Version = o.Version, Stage = _moveStage, LostReason = MovingToLost && _moveReason.Length > 0 ? _moveReason : null, Note = string.IsNullOrWhiteSpace(_moveNote) ? null : _moveNote
+    });
+    (_moveStage, _moveReason, _moveNote) = ("", "", "");
+    await ReadAsync();
+    await MudTail.ToastAsync(L["Saved."], "success");
+  });
+}

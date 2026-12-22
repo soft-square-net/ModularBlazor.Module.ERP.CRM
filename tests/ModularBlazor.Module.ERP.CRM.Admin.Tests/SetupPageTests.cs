@@ -50,7 +50,7 @@ public sealed class SetupPageTests : CrmTestContext
         var page = Open();
 
         page.Find("#cr-s-new").Click();
-        page.Find("#cr-s-order").GetAttribute("value").ShouldBe("4"); // after the last
+        page.Find("#cr-s-order").GetAttribute("value").ShouldBe("5"); // after the last
         page.Find("#cr-s-code").Change("demo");
         page.Find("#cr-s-en").Change("Demo");
         page.Find("#cr-s-ar").Change("عرض تجريبي");
@@ -61,7 +61,7 @@ public sealed class SetupPageTests : CrmTestContext
         var body = Api.BodyOf["/api/erp-crm/setup/HQ/stages"];
         body.ShouldContain("\"code\":\"demo\"");
         body.ShouldContain("\"kind\":\"open\"");
-        body.ShouldContain("\"order\":4");
+        body.ShouldContain("\"order\":5");
         body.ShouldContain("\"probability\":60");
     }
 

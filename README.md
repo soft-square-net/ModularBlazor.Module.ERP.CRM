@@ -2,7 +2,7 @@
 
 CRM for the ModularBlazor ERP: the sales pipeline. Leads, opportunities and activities, and turning a won opportunity into a Sales quotation. See `erp-architecture-plan.md` (phase 6, slices C1 to C6).
 
-**Status (C2):** the module, each company's **pipeline stages** and **lost reasons** (C1) and **leads** with their contacts (C2) are done. Opportunities (C3), activities (C4), conversion to a Sales quotation (C5) and the pipeline view (C6) follow.
+**Status (C3):** the module, each company's **pipeline stages** and **lost reasons** (C1), **leads** with their contacts (C2) and **opportunities** with their stage history (C3) are done. Activities (C3), activities (C4), conversion to a Sales quotation (C5) and the pipeline view (C6) follow.
 
 ## Layout
 
@@ -16,7 +16,7 @@ Schema `erp_crm`; module id and route `erp-crm`; API under `/api/erp-crm`.
 | --- | --- |
 | `erp-masterdata.company-changed.v1` | the company copy (code, names, currency). A company this module has not heard of is asked of MasterData once and kept |
 
-CRM publishes no event yet. Opportunities (C3) will publish `erp-crm.opportunity-changed.v1`, and C5 exchanges a quotation request and its answer with Sales.
+CRM publishes `erp-crm.opportunity-changed.v1` (see Opportunities); C5 will also exchange a quotation request and its answer with Sales.
 
 ## Pipeline stages
 
@@ -48,6 +48,21 @@ A lead is a prospect: a **person** or a **company**, with a name, where it came 
 - **Checks:** phone 5 to 30 characters of digits, spaces and `+ - ( )`; an e-mail with one `@` and a dot after it; both optional. Saving replaces the contacts as a whole.
 - **List:** newest first, filtered by status, owner (`me` means the caller), and a search over name, organisation, e-mail and phone; paged with `skip` and `take` (the module's page limit caps `take`).
 
+## Opportunities
+
+A deal being worked, **for a lead or for an existing customer** (exactly one). It has a title, an expected **amount** (0 to 999,999,999,999.99) in a currency (the company's when none is given), an expected close date, an owner, notes,
+and sits in one of the company's **stages**. Its number reads `O-000042`.
+
+- **Stage and chance:** a new deal starts in the stage asked for, or the first open one. Its **chance of winning is the stage's, copied at the last move** (so editing a stage later does not rewrite old deals), and the
+  **weighted amount** is the amount times that chance, to two decimals. Moving to a stage that is not in use, or to the one it is already in, is refused.
+- **Lost:** moving to a lost stage needs the code of one of the company's active lost reasons. Moving to an open stage again (reopening) clears the reason. Won and lost deals have a closing time.
+- **History:** every move is kept (from, to, when, by whom, note), the first being the entry into the first stage.
+- **With a lead:** the lead must not be disqualified, and a new or contacted lead becomes **qualified** when its first opportunity is made. The lead and the customer of a deal cannot be changed afterwards.
+- **A customer number is kept as typed** (upper case, up to 20 characters): MasterData is asked about it when the quotation is made (C5). A deal won here does not yet make a customer or a quotation: that is C5.
+- **List:** newest first; filter by stage, status (open, won, lost), owner (`me` means the caller), lead, and a search over title and customer number; paged like leads.
+- **Event:** `erp-crm.opportunity-changed.v1` carries the whole opportunity (its `Key`, company, title, lead, customer, amount, currency, expected close, stage, kind, chance, weighted amount, lost reason, owner, version) each
+  time one is created, changed or moved. Nothing reads it yet; Sales will from C5.
+
 ## API
 
 `/api/erp-crm/setup/{company}/stages` (`GET`, `POST`), `.../stages/{code}` (`PUT` with the stage's version), `.../lost-reasons` (`GET`, `POST`), `.../lost-reasons/{code}` (`PUT`), `.../defaults` (`POST`).
@@ -55,12 +70,14 @@ A stale version, a duplicate code or a change that would remove the last won or 
 
 Leads: `/api/erp-crm/leads/{company}` (`GET` with `status`, `owner`, `search`, `skip`, `take`; `POST`), `.../{id}` (`GET`, `PUT` with the version), `.../{id}/status` (`POST` with the version, the new status and a reason).
 
-Permissions: `erp-crm.setup.read`, `erp-crm.setup.write`, `erp-crm.lead.read`, `erp-crm.lead.write` (the writes are not allowed while impersonating).
+Opportunities: `/api/erp-crm/opportunities/{company}` (`GET` with `stage`, `status`, `owner`, `search`, `leadId`, `skip`, `take`; `POST`), `.../{id}` (`GET`, `PUT` with the version), `.../{id}/move` (`POST` with the version, the stage, a lost reason and a note).
+
+Permissions: `erp-crm.setup.read`, `erp-crm.setup.write`, `erp-crm.lead.read`, `erp-crm.lead.write`, `erp-crm.opportunity.read`, `erp-crm.opportunity.write` (the writes are not allowed while impersonating).
 
 ## Screens
 
 `/erp-crm/setup` (Pipeline setup, in the CRM menu group): the stages and lost reasons of the chosen company, with add and edit forms. The lists are plain tables and the forms plain inputs: MudTail has
-no list component with row actions and no form components yet. `/erp-crm/leads` (Leads): a **MudTail data table** of the page with a status filter, search and "only mine", a card for the chosen lead (facts, contacts, status moves, disqualify with a reason) and an add/edit form with a contact list (plain inputs). The Kanban board (MudTail M7) and the pipeline view come with C6.
+no list component with row actions and no form components yet. `/erp-crm/leads` (Leads): a **MudTail data table** of the page with a status filter, search and "only mine", a card for the chosen lead (facts, contacts, status moves, disqualify with a reason) and an add/edit form with a contact list (plain inputs). `/erp-crm/opportunities` (Opportunities): a **MudTail data table** of the page with stage, status, search and "only mine" filters, a card for the chosen deal (figures, stage history, a move form that asks for the lost reason) and an add/edit form (plain inputs). The Kanban board (MudTail M7) and the pipeline view come with C6.
 
 ## Running and building
 
@@ -75,4 +92,4 @@ The API client is regenerated by building `Client` after `Export-ModuleOpenApi.p
 
 ## Not yet
 
-Opportunities, activities, conversion to a quotation, the pipeline view and the Kanban board (C3 to C6).
+Activities, conversion to a quotation, the pipeline view and the Kanban board (C4 to C6).

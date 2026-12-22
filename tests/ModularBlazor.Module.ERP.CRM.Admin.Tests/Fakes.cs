@@ -54,11 +54,12 @@ public sealed class FakeApi : HttpMessageHandler
     public Dictionary<string, string> Answers { get; } = new()
     {
         ["/api/erp-masterdata/companies"] = """
-            [ { "code": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل" } ]
+            [ { "code": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل", "baseCurrency": "EGP" } ]
             """,
         ["/api/erp-crm/setup/HQ/stages"] = """
             [ { "companyCode": "HQ", "code": "NEW", "nameEn": "New", "nameAr": "جديدة", "kind": "open", "order": 1, "probability": 10, "isActive": true, "version": 0 },
               { "companyCode": "HQ", "code": "WON", "nameEn": "Won", "nameAr": "مكسوبة", "kind": "won", "order": 2, "probability": 100, "isActive": true, "version": 2 },
+              { "companyCode": "HQ", "code": "LOST", "nameEn": "Lost", "nameAr": "خاسرة", "kind": "lost", "order": 4, "probability": 0, "isActive": true, "version": 0 },
               { "companyCode": "HQ", "code": "OLD", "nameEn": "Old", "nameAr": "قديمة", "kind": "open", "order": 3, "probability": 20.5, "isActive": false, "version": 1 } ]
             """,
         ["/api/erp-crm/setup/HQ/stages/NEW"] = """{ "companyCode": "HQ", "code": "NEW", "nameEn": "Fresh", "nameAr": "جديدة", "kind": "open", "order": 1, "probability": 15, "isActive": true, "version": 1 }""",
@@ -66,6 +67,25 @@ public sealed class FakeApi : HttpMessageHandler
             [ { "companyCode": "HQ", "code": "PRICE", "nameEn": "Price too high", "nameAr": "السعر مرتفع", "isActive": true, "version": 0 } ]
             """,
         ["/api/erp-crm/setup/HQ/lost-reasons/PRICE"] = """{ "companyCode": "HQ", "code": "PRICE", "nameEn": "Price", "nameAr": "السعر", "isActive": true, "version": 1 }""",
+        ["/api/erp-crm/opportunities/HQ"] = """
+            { "items": [ { "id": 3, "number": "O-000003", "title": "Printing press", "leadId": 7, "amount": 100000, "currency": "EGP", "weighted": 10000, "expectedClose": "2027-06-30", "stageCode": "NEW", "stageKind": "open", "owner": "ann" },
+                         { "id": 4, "number": "O-000004", "title": "Paper supply", "customerNumber": "C-001", "amount": 5000.5, "currency": "USD", "weighted": 5000.5, "stageCode": "WON", "stageKind": "won" } ],
+              "total": 2 }
+            """,
+        ["/api/erp-crm/opportunities/HQ/3"] = """
+            { "id": 3, "number": "O-000003", "companyCode": "HQ", "title": "Printing press", "leadId": 7, "leadName": "Mona Adel", "amount": 100000, "currency": "EGP", "probability": 10, "weighted": 10000,
+              "expectedClose": "2027-06-30", "stageCode": "NEW", "stageKind": "open", "owner": "ann", "notes": "Needs two machines", "createdAt": "2027-03-01T09:00:00+00:00",
+              "moves": [ { "toStage": "NEW", "at": "2027-03-01T09:00:00+00:00", "by": "ann" } ], "version": 1 }
+            """,
+        ["/api/erp-crm/opportunities/HQ/3/move"] = """
+            { "id": 3, "number": "O-000003", "companyCode": "HQ", "title": "Printing press", "leadId": 7, "amount": 100000, "currency": "EGP", "probability": 0, "weighted": 0, "stageCode": "LOST", "stageKind": "lost",
+              "lostReasonCode": "PRICE", "createdAt": "2027-03-01T09:00:00+00:00", "closedAt": "2027-03-05T09:00:00+00:00",
+              "moves": [ { "toStage": "NEW", "at": "2027-03-01T09:00:00+00:00" }, { "fromStage": "NEW", "toStage": "LOST", "at": "2027-03-05T09:00:00+00:00", "by": "ann" } ], "version": 2 }
+            """,
+        ["/api/erp-crm/opportunities/HQ/4"] = """
+            { "id": 4, "number": "O-000004", "companyCode": "HQ", "title": "Paper supply", "customerNumber": "C-001", "amount": 5000.5, "currency": "USD", "probability": 100, "weighted": 5000.5,
+              "stageCode": "WON", "stageKind": "won", "createdAt": "2027-03-01T09:00:00+00:00", "moves": [], "version": 3 }
+            """,
         ["/api/erp-crm/leads/HQ"] = """
             { "items": [ { "id": 7, "number": "L-000007", "companyCode": "HQ", "kind": "person", "name": "Mona Adel", "organizationName": "Nile Press", "source": "web", "owner": "ann", "status": "new", "createdAt": "2027-03-01T09:00:00+00:00" },
                          { "id": 8, "number": "L-000008", "companyCode": "HQ", "kind": "company", "name": "Delta Trading", "source": "referral", "owner": "bob", "status": "disqualified", "createdAt": "2027-03-02T09:00:00+00:00" } ],
@@ -96,12 +116,14 @@ public sealed class FakeApi : HttpMessageHandler
         Calls.Add((request.Method.Method, path));
         Queries.Add(request.RequestUri.Query);
         if (request.Content is not null) BodyOf[path] = request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult();
-        var created = request.Method == HttpMethod.Post && (path.EndsWith("/stages", StringComparison.Ordinal) || path.EndsWith("/lost-reasons", StringComparison.Ordinal) || path == "/api/erp-crm/leads/HQ");
+        var created = request.Method == HttpMethod.Post && (path.EndsWith("/stages", StringComparison.Ordinal) || path.EndsWith("/lost-reasons", StringComparison.Ordinal) || path == "/api/erp-crm/leads/HQ" || path == "/api/erp-crm/opportunities/HQ");
         // A create answers the new record, not the list the same path gives on GET.
         if (created)
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created)
             {
-                Content = new StringContent(path.EndsWith("/leads/HQ", StringComparison.Ordinal)
+                Content = new StringContent(path.EndsWith("/opportunities/HQ", StringComparison.Ordinal)
+                    ? """{ "id": 9, "number": "O-000009", "companyCode": "HQ", "title": "New deal", "customerNumber": "C-777", "amount": 250, "currency": "EGP", "probability": 10, "weighted": 25, "stageCode": "NEW", "stageKind": "open", "createdAt": "2027-03-04T09:00:00+00:00", "moves": [], "version": 0 }"""
+                    : path.EndsWith("/leads/HQ", StringComparison.Ordinal)
                     ? """{ "id": 9, "number": "L-000009", "companyCode": "HQ", "kind": "person", "name": "New One", "owner": "ann", "status": "new", "createdAt": "2027-03-04T09:00:00+00:00", "statusChangedAt": "2027-03-04T09:00:00+00:00", "contacts": [], "version": 0 }"""
                     : path.EndsWith("/stages", StringComparison.Ordinal)
                     ? """{ "companyCode": "HQ", "code": "NEW2", "nameEn": "N", "nameAr": "N", "kind": "open", "order": 4, "probability": 60, "isActive": true, "version": 0 }"""

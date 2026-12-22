@@ -153,6 +153,101 @@ namespace ModularBlazor.Module.ERP.CRM.Infrastructure.Data.Migrations.Oracle
                     b.ToTable("erp_crm_leads", (string)null);
                 });
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.CRM.Core.OpportunityAggregate.Opportunity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("NVARCHAR2(3)");
+
+                    b.Property<string>("CustomerNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("ExpectedClose")
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.Property<Guid>("Key")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<int?>("LeadId")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("LostReasonCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("NVARCHAR2(2000)");
+
+                    b.Property<string>("Owner")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<decimal>("Probability")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("DECIMAL(5,2)");
+
+                    b.Property<string>("StageCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("StageKind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "LeadId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "StageCode");
+
+                    b.ToTable("erp_crm_opportunities", (string)null);
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.CRM.Core.StageAggregate.LostReason", b =>
                 {
                     b.Property<int>("Id")
@@ -373,6 +468,52 @@ namespace ModularBlazor.Module.ERP.CRM.Infrastructure.Data.Migrations.Oracle
                         });
 
                     b.Navigation("Contacts");
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.CRM.Core.OpportunityAggregate.Opportunity", b =>
+                {
+                    b.OwnsMany("ModularBlazor.Module.ERP.CRM.Core.OpportunityAggregate.StageMove", "Moves", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("NUMBER(10)");
+
+                            OraclePropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
+
+                            b1.Property<DateTimeOffset>("At")
+                                .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                            b1.Property<string>("By")
+                                .HasMaxLength(100)
+                                .HasColumnType("NVARCHAR2(100)");
+
+                            b1.Property<string>("FromStage")
+                                .HasMaxLength(20)
+                                .HasColumnType("NVARCHAR2(20)");
+
+                            b1.Property<string>("Note")
+                                .HasMaxLength(500)
+                                .HasColumnType("NVARCHAR2(500)");
+
+                            b1.Property<int>("OpportunityId")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.Property<string>("ToStage")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("NVARCHAR2(20)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("OpportunityId");
+
+                            b1.ToTable("opportunity_moves", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("OpportunityId");
+                        });
+
+                    b.Navigation("Moves");
                 });
 #pragma warning restore 612, 618
         }
