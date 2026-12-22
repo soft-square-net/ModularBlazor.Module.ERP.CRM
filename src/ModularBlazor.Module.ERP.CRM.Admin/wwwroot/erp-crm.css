@@ -17,6 +17,7 @@
 .cr-row-actions-cell { white-space: nowrap; }
 .cr-inactive td { color: var(--mud-palette-text-disabled); }
 .cr-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.cr-export { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-block-start: 12px; }
 .cr-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; margin-block-start: 12px; }
 .cr-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; margin-block: 8px 12px; margin-inline: 0; }
 .cr-facts dt { color: var(--mud-palette-text-secondary); font-size: 0.8em; }

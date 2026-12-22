@@ -1,0 +1,160 @@
+@page "/erp-crm/pipeline"
+@inherits CrmPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* The pipeline in numbers: what each stage holds, the weighted forecast by month, the win rate and the overdue activities, with an Excel file. Two MudTail data tables; the rest is text and plain inputs. *@
+
+<PageHeader Title="@L["Pipeline"]" />
+
+<div class="mud-container cr-page">
+  <header class="cr-header">
+    <label class="cr-field">@L["Company"]
+      <select id="cr-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    <form class="cr-filters" id="cr-filter" @onsubmit="LoadAsync" @onsubmit:preventDefault>
+      <label class="cr-field">@L["Closed from"]<input id="cr-f-from" type="date" class="mud-input-slot" dir="ltr" @bind="_from" /></label>
+      <label class="cr-field">@L["Closed to"]<input id="cr-f-to" type="date" class="mud-input-slot" dir="ltr" @bind="_to" /></label>
+      <label class="cr-field cr-check"><input id="cr-f-mine" type="checkbox" @bind="_mine" />@L["Only mine"]</label>
+      <button type="submit" id="cr-f-go" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Show"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 cr-error" role="alert">@Error</p>
+  }
+
+  @if (_pipeline is { } p)
+  {
+    <section class="mud-paper mud-elevation-2 cr-card" id="cr-summary">
+      <h2 class="mud-typography mud-typography-h6">@L["Summary"] (@p.Currency)</h2>
+      <dl class="cr-facts">
+        <div><dt>@L["Open deals"]</dt><dd id="cr-open-deals">@p.OpenDeals</dd></div>
+        <div><dt>@L["Open amount"]</dt><dd id="cr-open-amount">@Money(p.OpenAmount)</dd></div>
+        <div><dt>@L["Weighted forecast"]</dt><dd id="cr-open-weighted">@Money(p.OpenWeighted)</dd></div>
+        <div><dt>@L["Win rate (count)"]</dt><dd id="cr-rate-count">@Rate(p.WinRate.RateByCount)</dd></div>
+        <div><dt>@L["Win rate (amount)"]</dt><dd id="cr-rate-amount">@Rate(p.WinRate.RateByAmount)</dd></div>
+        <div><dt>@L["Won / lost"]</dt><dd id="cr-won-lost">@p.WinRate.Won / @p.WinRate.Lost</dd></div>
+      </dl>
+      @if (p.PastExpectedClose > 0)
+      {
+        <p class="mud-typography mud-typography-body2 cr-error" id="cr-past">@L["{0} open deals are past their expected close day.", p.PastExpectedClose]</p>
+      }
+      @if (p.OverdueActivities > 0)
+      {
+        <p class="mud-typography mud-typography-body2 cr-error" id="cr-overdue"><a href="erp-crm/activities">@L["{0} activities are overdue.", p.OverdueActivities]</a></p>
+      }
+      @if (p.OtherCurrency > 0)
+      {
+        <p class="mud-typography mud-typography-body2 cr-muted" id="cr-other">@L["{0} deals in another currency are left out of these figures.", p.OtherCurrency]</p>
+      }
+      <ExportButton About="@($"{_company}|{(_mine ? "me" : "")}|{_from}|{_to}")" Export="@((client, arabic) => client.ExportPipelineAsync(_company, _mine ? "me" : null, ToDay(_from), ToDay(_to), arabic))" />
+    </section>
+
+    <section class="mud-paper mud-elevation-2 cr-card" id="cr-stages-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Stages"]</h2>
+      <MudTailDataTable @ref="_stagesTable" Columns="StageColumns" EmptyText="@L["No stages."]" />
+    </section>
+
+    <section class="mud-paper mud-elevation-2 cr-card" id="cr-forecast-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Forecast by month"]</h2>
+      <MudTailDataTable @ref="_forecastTable" Columns="ForecastColumns" EmptyText="@L["No open deals."]" />
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private DateTime? _from;
+  private DateTime? _to;
+  private bool _mine;
+  private PipelineDto? _pipeline;
+  private MudTailDataTable? _stagesTable;
+  private MudTailDataTable? _forecastTable;
+  private List<object>? _stageRows;
+  private List<object>? _forecastRows;
+
+  private IReadOnlyList<object> StageColumns =>
+  [
+    new { key = "stage", title = L["Stage"].Value },
+    new { key = "kind", title = L["Kind"].Value, width = "110px" },
+    new { key = "deals", title = L["Deals"].Value, width = "100px" },
+    new { key = "amount", title = L["Amount"].Value, width = "150px" },
+    new { key = "weighted", title = L["Weighted"].Value, width = "150px" },
+  ];
+
+  private IReadOnlyList<object> ForecastColumns =>
+  [
+    new { key = "month", title = L["Month"].Value },
+    new { key = "deals", title = L["Deals"].Value, width = "100px" },
+    new { key = "amount", title = L["Amount"].Value, width = "150px" },
+    new { key = "weighted", title = L["Weighted"].Value, width = "150px" },
+  ];
+
+  private static DateOnly? ToDay(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
+
+  private static string Money(decimal v) => v.ToString("N2", CultureInfo.InvariantCulture);
+
+  private static string Rate(decimal? v) => v is { } r ? r.ToString("0.0", CultureInfo.InvariantCulture) + " %" : "-";
+
+  private string Name(string en, string ar) => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? ar : en;
+
+  private string KindText(string kind) => kind switch { "won" => L["Won"].Value, "lost" => L["Lost"].Value, _ => L["Open"].Value };
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+      });
+      await LoadAsync();
+    }
+    if (_stageRows is { } stages && _stagesTable is not null)
+    {
+      _stageRows = null;
+      await _stagesTable.SetDataAsync(stages);
+    }
+    if (_forecastRows is { } forecast && _forecastTable is not null)
+    {
+      _forecastRows = null;
+      await _forecastTable.SetDataAsync(forecast);
+    }
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      var p = await Api.GetPipelineAsync(_company, _mine ? "me" : null, ToDay(_from), ToDay(_to));
+      _pipeline = p;
+      _stageRows = [.. p.Stages.Select(s => (object)new
+      {
+        id = s.Code, stage = Name(s.NameEn, s.NameAr), kind = KindText(s.Kind), deals = s.Deals.ToString(CultureInfo.InvariantCulture), amount = Money(s.Amount),
+        weighted = s.Kind == "open" ? Money(s.Weighted) : ""
+      })];
+      _forecastRows = [.. p.Forecast.Select(m => (object)new
+      {
+        id = m.Month, month = m.Month.Length == 0 ? L["No expected date"].Value : m.Month, deals = m.Deals.ToString(CultureInfo.InvariantCulture), amount = Money(m.Amount), weighted = Money(m.Weighted)
+      })];
+    });
+  }
+}

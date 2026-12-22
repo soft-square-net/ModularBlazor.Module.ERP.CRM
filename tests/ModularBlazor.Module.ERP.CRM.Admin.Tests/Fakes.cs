@@ -101,6 +101,15 @@ public sealed class FakeApi : HttpMessageHandler
               "lostReasonCode": "PRICE", "quotationState": "none", "createdAt": "2027-03-01T09:00:00+00:00", "closedAt": "2027-03-05T09:00:00+00:00",
               "moves": [ { "toStage": "NEW", "at": "2027-03-01T09:00:00+00:00" }, { "fromStage": "NEW", "toStage": "LOST", "at": "2027-03-05T09:00:00+00:00", "by": "ann" } ], "version": 2 }
             """,
+        ["/api/erp-crm/pipeline/HQ"] = """
+            { "companyCode": "HQ", "currency": "EGP", "stages": [
+                { "code": "NEW", "nameEn": "New", "nameAr": "جديدة", "kind": "open", "order": 1, "deals": 2, "amount": 1500, "weighted": 150 },
+                { "code": "WON", "nameEn": "Won", "nameAr": "رابحة", "kind": "won", "order": 3, "deals": 1, "amount": 700, "weighted": 0 } ],
+              "forecast": [ { "month": "2027-04", "deals": 2, "amount": 1500, "weighted": 150 }, { "month": "", "deals": 0, "amount": 0, "weighted": 0 } ],
+              "openDeals": 2, "openAmount": 1500, "openWeighted": 150, "pastExpectedClose": 1,
+              "winRate": { "won": 1, "lost": 1, "wonAmount": 700, "lostAmount": 300, "rateByCount": 50, "rateByAmount": 70 }, "overdueActivities": 2, "otherCurrency": 1 }
+            """,
+        ["/api/erp-crm/pipeline/HQ/export"] = """{ "fileName": "pipeline-HQ.xlsx", "content": "UEs=" }""",
         ["/api/erp-crm/opportunities/HQ/3/quotation"] = """
             { "id": 3, "number": "O-000003", "companyCode": "HQ", "title": "Printing press", "leadId": 7, "amount": 100000, "currency": "EGP", "probability": 10, "weighted": 10000, "stageCode": "NEW", "stageKind": "open",
               "quotationState": "requested", "quotationCustomer": "C-100", "createdAt": "2027-03-01T09:00:00+00:00", "moves": [], "version": 2 }

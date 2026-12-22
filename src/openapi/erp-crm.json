@@ -857,6 +857,120 @@
         }
       }
     },
+    "/api/erp-crm/pipeline/{company}": {
+      "get": {
+        "tags": [
+          "Crm"
+        ],
+        "operationId": "Crm_GetPipeline",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-crm/pipeline/{company}/export": {
+      "get": {
+        "tags": [
+          "Crm"
+        ],
+        "operationId": "Crm_ExportPipeline",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "arabic",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-crm/leads/{company}": {
       "get": {
         "tags": [
@@ -1389,6 +1503,48 @@
           },
           "done": {
             "type": "boolean"
+          }
+        }
+      },
+      "ExportDto": {
+        "required": [
+          "fileName",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "ForecastMonthDto": {
+        "required": [
+          "month",
+          "deals",
+          "amount",
+          "weighted"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "deals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "weighted": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -2125,6 +2281,92 @@
           }
         }
       },
+      "PipelineDto": {
+        "required": [
+          "companyCode",
+          "currency",
+          "owner",
+          "from",
+          "to",
+          "stages",
+          "forecast",
+          "openDeals",
+          "openAmount",
+          "openWeighted",
+          "pastExpectedClose",
+          "winRate",
+          "overdueActivities",
+          "otherCurrency"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "owner": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageTotalDto"
+            }
+          },
+          "forecast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastMonthDto"
+            }
+          },
+          "openDeals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "openWeighted": {
+            "type": "number",
+            "format": "double"
+          },
+          "pastExpectedClose": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "winRate": {
+            "$ref": "#/components/schemas/WinRateDto"
+          },
+          "overdueActivities": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "otherCurrency": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "QuotationRequestBody": {
         "required": [
           "version",
@@ -2370,6 +2612,49 @@
           }
         }
       },
+      "StageTotalDto": {
+        "required": [
+          "code",
+          "nameEn",
+          "nameAr",
+          "kind",
+          "order",
+          "deals",
+          "amount",
+          "weighted"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "weighted": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "StatusChange": {
         "required": [
           "version",
@@ -2390,6 +2675,49 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "WinRateDto": {
+        "required": [
+          "won",
+          "lost",
+          "wonAmount",
+          "lostAmount",
+          "rateByCount",
+          "rateByAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "won": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wonAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "lostAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "rateByCount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "rateByAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       }

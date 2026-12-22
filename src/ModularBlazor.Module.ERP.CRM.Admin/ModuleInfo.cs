@@ -9,6 +9,7 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 
 // Its group in the main menu. The title is English; i18n/ar.json translates it.
 [assembly: MenuGroup("crm", "CRM", Icon = "users", Order = 58)]
+[assembly: MenuLink("erp-crm-pipeline", "Pipeline", "erp-crm/pipeline", Parent = "crm", Order = 4)]
 [assembly: MenuLink("erp-crm-setup", "Pipeline setup", "erp-crm/setup", Parent = "crm", Order = 3)]
 [assembly: MenuLink("erp-crm-activities", "Activities", "erp-crm/activities", Parent = "crm", Order = 2)]
 [assembly: MenuLink("erp-crm-opportunities", "Opportunities", "erp-crm/opportunities", Parent = "crm", Order = 1)]

@@ -2,7 +2,7 @@
 
 CRM for the ModularBlazor ERP: the sales pipeline. Leads, opportunities and activities, and turning a won opportunity into a Sales quotation. See `erp-architecture-plan.md` (phase 6, slices C1 to C6).
 
-**Status (C5):** the module, each company's **pipeline stages** and **lost reasons** (C1), **leads** with their contacts (C2), **opportunities** with their stage history (C3), **activities** (C4) and the **conversion to a Sales quotation** (C5) are done. The pipeline view (C6) and the Kanban board follow.
+**Status (C6):** the module, each company's **pipeline stages** and **lost reasons** (C1), **leads** with their contacts (C2), **opportunities** with their stage history (C3), **activities** (C4) the **conversion to a Sales quotation** (C5) and the **pipeline view** (C6) are done. The Kanban board waits for the MudTail Kanban component.
 
 ## Layout
 
@@ -90,6 +90,19 @@ A call, a meeting, a task or a note about **a lead or an opportunity** (exactly 
 If MasterData refuses (the code is taken, a field is wrong, the user may not make customers) the reason is shown and nothing changes; if it cannot be reached the request is refused with "unavailable" and can be repeated.
 The customer is made before the deal is saved, so a failure after that leaves a customer without a request: asking again reuses it.
 
+## Pipeline view
+
+`GET /api/erp-crm/pipeline/{company}` (optional `owner` or `me`, `from`, `to`) answers, **in the company's currency**:
+
+- **Stages**: for each stage of the company, in order, the number of deals, their amount and (open stages) the **weighted** amount (amount x the deal's probability). A deal whose stage was since removed shows under its code.
+- **Forecast**: open deals by the month of their **expected close day**, with the weighted amount; deals with no expected day in a last row. Open deals past their expected day are counted (`pastExpectedClose`).
+- **Win rate**: won / (won + lost), by count and by amount, in percent, over the deals **closed in the period** (`from` and `to`, the days included; no period means all time). Empty (not 0) when nothing closed.
+- **Overdue activities**: open activities past their day, for the same owner.
+- Deals in **another currency** are left out of every figure and only counted (`otherCurrency`): this module does not convert. Open deals count whatever their age; the period filters closed ones only.
+
+`GET .../pipeline/{company}/export` (same filters, `arabic`) answers an `.xlsx` (name and bytes) with three sheets: Stages, Forecast and the open deals behind it (in Arabic or English; numbers are numbers). The workbook is written by a small
+writer in the module (no spreadsheet library), the same one Payroll uses. Both need `erp-crm.opportunity.read`. The figures are made from the company's deals in memory, fine for the sizes a pipeline has; a very large pipeline would need them summed in the database.
+
 ## API
 
 `/api/erp-crm/setup/{company}/stages` (`GET`, `POST`), `.../stages/{code}` (`PUT` with the stage's version), `.../lost-reasons` (`GET`, `POST`), `.../lost-reasons/{code}` (`PUT`), `.../defaults` (`POST`).
@@ -101,12 +114,16 @@ Opportunities: `/api/erp-crm/opportunities/{company}` (`GET` with `stage`, `stat
 
 Activities: `/api/erp-crm/activities/{company}` (`GET` with `kind`, `state`, `owner`, `search`, `leadId`, `opportunityId`, `skip`, `take`; `POST`), `.../{id}` (`GET`, `PUT` with the version), `.../{id}/done` (`POST` with the version and `done` true or false).
 
+Pipeline: `/api/erp-crm/pipeline/{company}` (`GET` with `owner`, `from`, `to`), `.../{company}/export` (`GET` with the same and `arabic`).
+
 Permissions: `erp-crm.setup.read`, `erp-crm.setup.write`, `erp-crm.lead.read`, `erp-crm.lead.write`, `erp-crm.opportunity.read`, `erp-crm.opportunity.write`, `erp-crm.activity.read`, `erp-crm.activity.write` (the writes are not allowed while impersonating).
 
 ## Screens
 
 `/erp-crm/setup` (Pipeline setup, in the CRM menu group): the stages and lost reasons of the chosen company, with add and edit forms. The lists are plain tables and the forms plain inputs: MudTail has
 no list component with row actions and no form components yet. `/erp-crm/leads` (Leads): a **MudTail data table** of the page with a status filter, search and "only mine", a card for the chosen lead (facts, contacts, status moves, disqualify with a reason) and an add/edit form with a contact list (plain inputs). `/erp-crm/opportunities` (Opportunities): a **MudTail data table** of the page with stage, status, search and "only mine" filters, a card for the chosen deal (figures, stage history, a move form that asks for the lost reason) and an add/edit form (plain inputs). `/erp-crm/activities` (Activities): a **MudTail data table** with kind, state, search and "only mine" filters and an overdue count, a card for the chosen activity (done or reopen, edit) and an add/edit form (plain inputs). The deal card also holds the **Create quotation** form (item, quantity, days, new customer code and country) and the state of the request. The Kanban board (MudTail M7) and the pipeline view come with C6.
+
+`/erp-crm/pipeline` (Pipeline): the summary figures, the win rate, the overdue and past-due warnings and an **Export to Excel** button, with two **MudTail data tables** (stages, forecast by month); the company, period and "only mine" are plain inputs (MudTail has no form components yet) and the download is a plain link.
 
 ## Running and building
 
@@ -121,4 +138,4 @@ The API client is regenerated by building `Client` after `Export-ModuleOpenApi.p
 
 ## Not yet
 
-The pipeline view and the Kanban board (C6).
+The Kanban board (waits for MudTail's Kanban component, M7). Currency conversion for deals in another currency.
