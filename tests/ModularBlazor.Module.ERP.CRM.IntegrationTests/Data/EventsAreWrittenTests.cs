@@ -58,8 +58,10 @@ public sealed class EventsAreWrittenTests(PostgreSqlDatabase database) : IClassF
 
         var deal = (await new CreateOpportunityHandler(new EfRepository<Opportunity>(context), new EfRepository<PipelineStage>(context), new EfRepository<Lead>(context), companies, access, events, clock)
             .Handle(new CreateOpportunityCommand("hq", new OpportunityInput("Press", null, "C-009", 1000m, "EGP", null, null, null, null)), Ct)).Value;
+        context.ChangeTracker.Clear(); // each handler is its own request: an event left unsaved must not ride on the next one's save
         var asked = (await new RequestQuotationHandler(new EfRepository<Opportunity>(context), new EfRepository<Lead>(context), companies, new Customers(), access, events, clock)
             .Handle(new RequestQuotationCommand("hq", deal.Id, deal.Version, new QuotationRequestInput("PRESS", 2m, 30, null, null)), Ct)).Value;
+        context.ChangeTracker.Clear(); // each handler is its own request: an event left unsaved must not ride on the next one's save
         await new MoveOpportunityHandler(new EfRepository<Opportunity>(context), new EfRepository<PipelineStage>(context), new EfRepository<LostReason>(context), access, events, clock)
             .Handle(new MoveOpportunityCommand("hq", deal.Id, asked.Version, "QUALIFIED", null, null), Ct);
 
