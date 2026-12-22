@@ -50,10 +50,10 @@ public sealed record LeadSummaryDto(
 
 public sealed record LeadDto(
     int Id, string Number, string CompanyCode, string Kind, string Name, string? OrganizationName, string? Source, string? Phone, string? Email, string? Owner, string? Notes, string Status,
-    string? DisqualifiedReason, DateTimeOffset CreatedAt, DateTimeOffset StatusChangedAt, IReadOnlyList<ContactDto> Contacts, int Version)
+    string? DisqualifiedReason, string? CustomerNumber, DateTimeOffset CreatedAt, DateTimeOffset StatusChangedAt, IReadOnlyList<ContactDto> Contacts, int Version)
 {
     public static LeadDto Of(Lead l) => new(l.Id, LeadWords.Number(l.Id), l.CompanyCode, LeadWords.Name(l.Kind), l.Name, l.OrganizationName, l.Source, l.Phone, l.Email, l.Owner, l.Notes,
-        LeadWords.Name(l.Status), l.DisqualifiedReason, l.CreatedAt, l.StatusChangedAt, [.. l.Contacts.Select(c => new ContactDto(c.Name, c.Title, c.Phone, c.Email, c.IsPrimary))], l.Version);
+        LeadWords.Name(l.Status), l.DisqualifiedReason, l.CustomerNumber, l.CreatedAt, l.StatusChangedAt, [.. l.Contacts.Select(c => new ContactDto(c.Name, c.Title, c.Phone, c.Email, c.IsPrimary))], l.Version);
 }
 
 public sealed record PagedLeadsDto(IReadOnlyList<LeadSummaryDto> Items, int Total);

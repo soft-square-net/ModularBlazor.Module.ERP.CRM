@@ -19,6 +19,7 @@ public static class InfrastructureServiceExtensions
         services.AddIntegrationEvents<CrmDbContext>(o => o.Source = "erp-crm");
         services.AddHttpContextAccessor();
         services.AddHttpClient<ICompanyLookup, MasterDataCompanyLookup>();
+        services.AddHttpClient<ICustomerService, MasterDataCustomerService>();
         return services;
     }
 }

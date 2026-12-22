@@ -158,6 +158,10 @@ namespace ModularBlazor.Module.ERP.CRM.Infrastructure.Data.Migrations.Oracle
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
+                    b.Property<string>("CustomerNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
                     b.Property<string>("DisqualifiedReason")
                         .HasMaxLength(500)
                         .HasColumnType("NVARCHAR2(500)");
@@ -280,6 +284,28 @@ namespace ModularBlazor.Module.ERP.CRM.Infrastructure.Data.Migrations.Oracle
                     b.Property<decimal>("Probability")
                         .HasPrecision(5, 2)
                         .HasColumnType("DECIMAL(5,2)");
+
+                    b.Property<string>("QuotationCustomer")
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("QuotationMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<string>("QuotationNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
+
+                    b.Property<DateTimeOffset?>("QuotationRequestedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("QuotationState")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasDefaultValue("None");
 
                     b.Property<string>("StageCode")
                         .IsRequired()

@@ -45,13 +45,13 @@ public sealed record OpportunitySummaryDto(
 }
 
 public sealed record OpportunityDto(
-    int Id, string Number, string CompanyCode, string Title, int? LeadId, string? LeadName, string? CustomerNumber, decimal Amount, string Currency, decimal Probability, decimal Weighted,
+    int Id, string Number, string CompanyCode, string Title, int? LeadId, string? LeadName, string? LeadCustomerNumber, string? CustomerNumber, decimal Amount, string Currency, decimal Probability, decimal Weighted,
     DateOnly? ExpectedClose, string StageCode, string StageKind, string? LostReasonCode, string? Owner, string? Notes, DateTimeOffset CreatedAt, DateTimeOffset? ClosedAt,
-    IReadOnlyList<StageMoveDto> Moves, int Version)
+    string QuotationState, string? QuotationCustomer, string? QuotationMessage, string? QuotationNumber, IReadOnlyList<StageMoveDto> Moves, int Version)
 {
-    public static OpportunityDto Of(Opportunity o, string? leadName = null) =>
-        new(o.Id, OpportunityWords.Number(o.Id), o.CompanyCode, o.Title, o.LeadId, leadName, o.CustomerNumber, o.Amount, o.Currency, o.Probability, o.Weighted, o.ExpectedClose, o.StageCode,
-            StageWords.Name(o.StageKind), o.LostReasonCode, o.Owner, o.Notes, o.CreatedAt, o.ClosedAt, [.. o.Moves.OrderBy(m => m.At).ThenBy(m => m.Id).Select(m => new StageMoveDto(m.FromStage, m.ToStage, m.At, m.By, m.Note))], o.Version);
+    public static OpportunityDto Of(Opportunity o, string? leadName = null, string? leadCustomerNumber = null) =>
+        new(o.Id, OpportunityWords.Number(o.Id), o.CompanyCode, o.Title, o.LeadId, leadName, leadCustomerNumber, o.CustomerNumber, o.Amount, o.Currency, o.Probability, o.Weighted, o.ExpectedClose, o.StageCode,
+            StageWords.Name(o.StageKind), o.LostReasonCode, o.Owner, o.Notes, o.CreatedAt, o.ClosedAt, o.QuotationState.ToString().ToLowerInvariant(), o.QuotationCustomer, o.QuotationMessage, o.QuotationNumber, [.. o.Moves.OrderBy(m => m.At).ThenBy(m => m.Id).Select(m => new StageMoveDto(m.FromStage, m.ToStage, m.At, m.By, m.Note))], o.Version);
 }
 
 public sealed record PagedOpportunitiesDto(IReadOnlyList<OpportunitySummaryDto> Items, int Total);
@@ -87,7 +87,7 @@ public sealed class GetOpportunityHandler(IReadRepository<Opportunity> opportuni
         var o = await opportunities.FirstOrDefaultAsync(new OpportunityByIdSpec(code, query.Id), ct);
         if (o is null) return Result<OpportunityDto>.NotFound($"There is no opportunity {OpportunityWords.Number(query.Id)} in {query.Company}.");
         var lead = o.LeadId is { } id ? await leads.FirstOrDefaultAsync(new LeadByIdSpec(code, id), ct) : null;
-        return OpportunityDto.Of(o, lead?.Name);
+        return OpportunityDto.Of(o, lead?.Name, lead?.CustomerNumber);
     }
 }
 

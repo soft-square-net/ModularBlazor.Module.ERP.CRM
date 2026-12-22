@@ -159,6 +159,10 @@ namespace ModularBlazor.Module.ERP.CRM.Infrastructure.Data.Migrations.SqlServer
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("CustomerNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("DisqualifiedReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -281,6 +285,28 @@ namespace ModularBlazor.Module.ERP.CRM.Infrastructure.Data.Migrations.SqlServer
                     b.Property<decimal>("Probability")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("QuotationCustomer")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("QuotationMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("QuotationNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTimeOffset?>("QuotationRequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("QuotationState")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("None");
 
                     b.Property<string>("StageCode")
                         .IsRequired()

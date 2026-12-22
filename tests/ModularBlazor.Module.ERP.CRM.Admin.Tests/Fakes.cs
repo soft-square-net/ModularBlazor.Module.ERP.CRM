@@ -93,17 +93,37 @@ public sealed class FakeApi : HttpMessageHandler
             """,
         ["/api/erp-crm/opportunities/HQ/3"] = """
             { "id": 3, "number": "O-000003", "companyCode": "HQ", "title": "Printing press", "leadId": 7, "leadName": "Mona Adel", "amount": 100000, "currency": "EGP", "probability": 10, "weighted": 10000,
-              "expectedClose": "2027-06-30", "stageCode": "NEW", "stageKind": "open", "owner": "ann", "notes": "Needs two machines", "createdAt": "2027-03-01T09:00:00+00:00",
+              "expectedClose": "2027-06-30", "stageCode": "NEW", "stageKind": "open", "owner": "ann", "notes": "Needs two machines", "quotationState": "none", "createdAt": "2027-03-01T09:00:00+00:00",
               "moves": [ { "toStage": "NEW", "at": "2027-03-01T09:00:00+00:00", "by": "ann" } ], "version": 1 }
             """,
         ["/api/erp-crm/opportunities/HQ/3/move"] = """
             { "id": 3, "number": "O-000003", "companyCode": "HQ", "title": "Printing press", "leadId": 7, "amount": 100000, "currency": "EGP", "probability": 0, "weighted": 0, "stageCode": "LOST", "stageKind": "lost",
-              "lostReasonCode": "PRICE", "createdAt": "2027-03-01T09:00:00+00:00", "closedAt": "2027-03-05T09:00:00+00:00",
+              "lostReasonCode": "PRICE", "quotationState": "none", "createdAt": "2027-03-01T09:00:00+00:00", "closedAt": "2027-03-05T09:00:00+00:00",
               "moves": [ { "toStage": "NEW", "at": "2027-03-01T09:00:00+00:00" }, { "fromStage": "NEW", "toStage": "LOST", "at": "2027-03-05T09:00:00+00:00", "by": "ann" } ], "version": 2 }
+            """,
+        ["/api/erp-crm/opportunities/HQ/3/quotation"] = """
+            { "id": 3, "number": "O-000003", "companyCode": "HQ", "title": "Printing press", "leadId": 7, "amount": 100000, "currency": "EGP", "probability": 10, "weighted": 10000, "stageCode": "NEW", "stageKind": "open",
+              "quotationState": "requested", "quotationCustomer": "C-100", "createdAt": "2027-03-01T09:00:00+00:00", "moves": [], "version": 2 }
+            """,
+        ["/api/erp-crm/opportunities/HQ/10"] = """
+            { "id": 10, "number": "O-000010", "companyCode": "HQ", "title": "Paper supply", "customerNumber": "C-001", "amount": 5000, "currency": "EGP", "probability": 10, "weighted": 500, "stageCode": "NEW", "stageKind": "open",
+              "quotationState": "none", "createdAt": "2027-03-01T09:00:00+00:00", "moves": [], "version": 4 }
+            """,
+        ["/api/erp-crm/opportunities/HQ/11"] = """
+            { "id": 11, "number": "O-000011", "companyCode": "HQ", "title": "Ink", "customerNumber": "C-001", "amount": 100, "currency": "EGP", "probability": 10, "weighted": 10, "stageCode": "NEW", "stageKind": "open",
+              "quotationState": "rejected", "quotationMessage": "There is no item PEN.", "createdAt": "2027-03-01T09:00:00+00:00", "moves": [], "version": 5 }
+            """,
+        ["/api/erp-crm/opportunities/HQ/12"] = """
+            { "id": 12, "number": "O-000012", "companyCode": "HQ", "title": "Toner", "leadId": 7, "leadCustomerNumber": "C-100", "amount": 100, "currency": "EGP", "probability": 100, "weighted": 100, "stageCode": "WON", "stageKind": "won",
+              "quotationState": "orderapproved", "quotationNumber": "QT-2027-000001", "quotationCustomer": "C-100", "createdAt": "2027-03-01T09:00:00+00:00", "moves": [], "version": 6 }
+            """,
+        ["/api/erp-crm/opportunities/HQ/13"] = """
+            { "id": 13, "number": "O-000013", "companyCode": "HQ", "title": "Repeat", "leadId": 7, "leadCustomerNumber": "C-100", "amount": 100, "currency": "EGP", "probability": 10, "weighted": 10, "stageCode": "NEW", "stageKind": "open",
+              "quotationState": "none", "createdAt": "2027-03-01T09:00:00+00:00", "moves": [], "version": 1 }
             """,
         ["/api/erp-crm/opportunities/HQ/4"] = """
             { "id": 4, "number": "O-000004", "companyCode": "HQ", "title": "Paper supply", "customerNumber": "C-001", "amount": 5000.5, "currency": "USD", "probability": 100, "weighted": 5000.5,
-              "stageCode": "WON", "stageKind": "won", "createdAt": "2027-03-01T09:00:00+00:00", "moves": [], "version": 3 }
+              "stageCode": "WON", "stageKind": "won", "quotationState": "none", "createdAt": "2027-03-01T09:00:00+00:00", "moves": [], "version": 3 }
             """,
         ["/api/erp-crm/leads/HQ"] = """
             { "items": [ { "id": 7, "number": "L-000007", "companyCode": "HQ", "kind": "person", "name": "Mona Adel", "organizationName": "Nile Press", "source": "web", "owner": "ann", "status": "new", "createdAt": "2027-03-01T09:00:00+00:00" },

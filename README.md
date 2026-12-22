@@ -2,7 +2,7 @@
 
 CRM for the ModularBlazor ERP: the sales pipeline. Leads, opportunities and activities, and turning a won opportunity into a Sales quotation. See `erp-architecture-plan.md` (phase 6, slices C1 to C6).
 
-**Status (C4):** the module, each company's **pipeline stages** and **lost reasons** (C1), **leads** with their contacts (C2) and **opportunities** with their stage history (C3) and **activities** (C4) are done. Conversion (C3), activities (C4), conversion to a Sales quotation (C5) and the pipeline view (C6) follow.
+**Status (C5):** the module, each company's **pipeline stages** and **lost reasons** (C1), **leads** with their contacts (C2), **opportunities** with their stage history (C3), **activities** (C4) and the **conversion to a Sales quotation** (C5) are done. The pipeline view (C6) and the Kanban board follow.
 
 ## Layout
 
@@ -15,8 +15,10 @@ Schema `erp_crm`; module id and route `erp-crm`; API under `/api/erp-crm`.
 | Event | Used for |
 | --- | --- |
 | `erp-masterdata.company-changed.v1` | the company copy (code, names, currency). A company this module has not heard of is asked of MasterData once and kept |
+| `erp-sales.quotation-answered.v1` | Sales' answer to a quotation request: the draft was made, or why not |
+| `erp-sales.quotation-order-approved.v1` | the order made from a requested quotation was approved: the deal is won |
 
-CRM publishes `erp-crm.opportunity-changed.v1` (see Opportunities); C5 will also exchange a quotation request and its answer with Sales.
+CRM publishes `erp-crm.opportunity-changed.v1` (see Opportunities) and `erp-crm.quotation-requested.v1` (see Conversion).
 
 ## Pipeline stages
 
@@ -73,6 +75,21 @@ A call, a meeting, a task or a note about **a lead or an opportunity** (exactly 
 - **List:** open ones in due-day order, others newest first; filter by kind, state (open, done, overdue), owner (`me`), lead, opportunity and a search over the subject; paged. The page also says **how many are overdue** for the same owner and lead/opportunity (ignoring kind, state and search), for a badge.
 - No event is published for activities.
 
+## Conversion to a quotation
+
+*Create quotation* on an open deal (`POST .../opportunities/{company}/{id}/quotation`) turns it into a customer and a draft quotation in Sales:
+
+1. **The customer.** A deal for an **existing customer** checks MasterData: the party must exist, be a customer and be active. A deal from a **lead** makes the lead a MasterData customer first, **as the signed-in user** (MasterData's permissions
+   apply): the code is typed, the country is typed (two letters), the name is the lead's, and the e-mail and phone are the main contact's, else the lead's. The lead keeps the customer's number, so its **next deals reuse it**.
+2. **The request.** CRM publishes `erp-crm.quotation-requested.v1`: the customer, one item (its MasterData code), a quantity and the **unit price = the deal's amount / the quantity**, valid for the number of days given. The amount must divide
+   into whole cents over the quantity, the deal's currency must be the company's (Sales quotes in it), and the amount must be above 0.
+3. **The answer.** Sales answers asynchronously. The deal shows *asked for*, then *a draft quotation was made in Sales*, or *Sales could not make it: reason* (unknown item, a customer that has not reached Sales yet, ...) and can be asked again. A deal
+   with a request under way or done cannot ask again; a won or lost deal cannot ask.
+4. **Won.** When the order made from that quotation is **approved in Sales**, the deal moves to the company's first active **won** stage (history note "The order ... was approved in Sales", by `sales`) and shows the quotation's number.
+
+If MasterData refuses (the code is taken, a field is wrong, the user may not make customers) the reason is shown and nothing changes; if it cannot be reached the request is refused with "unavailable" and can be repeated.
+The customer is made before the deal is saved, so a failure after that leaves a customer without a request: asking again reuses it.
+
 ## API
 
 `/api/erp-crm/setup/{company}/stages` (`GET`, `POST`), `.../stages/{code}` (`PUT` with the stage's version), `.../lost-reasons` (`GET`, `POST`), `.../lost-reasons/{code}` (`PUT`), `.../defaults` (`POST`).
@@ -80,7 +97,7 @@ A stale version, a duplicate code or a change that would remove the last won or 
 
 Leads: `/api/erp-crm/leads/{company}` (`GET` with `status`, `owner`, `search`, `skip`, `take`; `POST`), `.../{id}` (`GET`, `PUT` with the version), `.../{id}/status` (`POST` with the version, the new status and a reason).
 
-Opportunities: `/api/erp-crm/opportunities/{company}` (`GET` with `stage`, `status`, `owner`, `search`, `leadId`, `skip`, `take`; `POST`), `.../{id}` (`GET`, `PUT` with the version), `.../{id}/move` (`POST` with the version, the stage, a lost reason and a note).
+Opportunities: `/api/erp-crm/opportunities/{company}` (`GET` with `stage`, `status`, `owner`, `search`, `leadId`, `skip`, `take`; `POST`), `.../{id}` (`GET`, `PUT` with the version), `.../{id}/move` (`POST` with the version, the stage, a lost reason and a note), `.../{id}/quotation` (`POST` with the version and the item, quantity, valid days and, for a lead that is not a customer yet, the new customer's code and country).
 
 Activities: `/api/erp-crm/activities/{company}` (`GET` with `kind`, `state`, `owner`, `search`, `leadId`, `opportunityId`, `skip`, `take`; `POST`), `.../{id}` (`GET`, `PUT` with the version), `.../{id}/done` (`POST` with the version and `done` true or false).
 
@@ -89,7 +106,7 @@ Permissions: `erp-crm.setup.read`, `erp-crm.setup.write`, `erp-crm.lead.read`, `
 ## Screens
 
 `/erp-crm/setup` (Pipeline setup, in the CRM menu group): the stages and lost reasons of the chosen company, with add and edit forms. The lists are plain tables and the forms plain inputs: MudTail has
-no list component with row actions and no form components yet. `/erp-crm/leads` (Leads): a **MudTail data table** of the page with a status filter, search and "only mine", a card for the chosen lead (facts, contacts, status moves, disqualify with a reason) and an add/edit form with a contact list (plain inputs). `/erp-crm/opportunities` (Opportunities): a **MudTail data table** of the page with stage, status, search and "only mine" filters, a card for the chosen deal (figures, stage history, a move form that asks for the lost reason) and an add/edit form (plain inputs). `/erp-crm/activities` (Activities): a **MudTail data table** with kind, state, search and "only mine" filters and an overdue count, a card for the chosen activity (done or reopen, edit) and an add/edit form (plain inputs). The Kanban board (MudTail M7) and the pipeline view come with C6.
+no list component with row actions and no form components yet. `/erp-crm/leads` (Leads): a **MudTail data table** of the page with a status filter, search and "only mine", a card for the chosen lead (facts, contacts, status moves, disqualify with a reason) and an add/edit form with a contact list (plain inputs). `/erp-crm/opportunities` (Opportunities): a **MudTail data table** of the page with stage, status, search and "only mine" filters, a card for the chosen deal (figures, stage history, a move form that asks for the lost reason) and an add/edit form (plain inputs). `/erp-crm/activities` (Activities): a **MudTail data table** with kind, state, search and "only mine" filters and an overdue count, a card for the chosen activity (done or reopen, edit) and an add/edit form (plain inputs). The deal card also holds the **Create quotation** form (item, quantity, days, new customer code and country) and the state of the request. The Kanban board (MudTail M7) and the pipeline view come with C6.
 
 ## Running and building
 
@@ -104,4 +121,4 @@ The API client is regenerated by building `Client` after `Export-ModuleOpenApi.p
 
 ## Not yet
 
-Conversion to a quotation, the pipeline view and the Kanban board (C5 and C6).
+The pipeline view and the Kanban board (C6).

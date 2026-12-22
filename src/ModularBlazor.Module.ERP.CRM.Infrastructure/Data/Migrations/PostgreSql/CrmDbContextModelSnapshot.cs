@@ -159,6 +159,10 @@ namespace ModularBlazor.Module.ERP.CRM.Infrastructure.Data.Migrations.PostgreSql
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CustomerNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("DisqualifiedReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -281,6 +285,28 @@ namespace ModularBlazor.Module.ERP.CRM.Infrastructure.Data.Migrations.PostgreSql
                     b.Property<decimal>("Probability")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)");
+
+                    b.Property<string>("QuotationCustomer")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("QuotationMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("QuotationNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset?>("QuotationRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("QuotationState")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("None");
 
                     b.Property<string>("StageCode")
                         .IsRequired()

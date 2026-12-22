@@ -17,6 +17,24 @@ public sealed class StageMove
     internal static StageMove Of(string? from, string to, DateTimeOffset at, string? by, string? note) => new() { FromStage = from, ToStage = to, At = at, By = by, Note = note };
 }
 
+/// <summary>Where the quotation CRM asked Sales for has got to.</summary>
+public enum QuotationState
+{
+    None = 0,
+
+    /// <summary>Asked for; Sales has not answered yet.</summary>
+    Requested = 1,
+
+    /// <summary>Sales made the draft quotation.</summary>
+    Created = 2,
+
+    /// <summary>Sales could not make it; the reason is kept and it can be asked for again.</summary>
+    Rejected = 3,
+
+    /// <summary>The order made from the quotation was approved in Sales: the deal is won.</summary>
+    OrderApproved = 4
+}
+
 /// <summary>What is typed on the opportunity form. Exactly one of <c>LeadId</c> and <c>CustomerNumber</c> says who it is for.</summary>
 public sealed record OpportunityDetails(string? Title, int? LeadId, string? CustomerNumber, decimal Amount, string? Currency, DateOnly? ExpectedClose, string? Owner, string? Notes);
 
@@ -57,6 +75,19 @@ public sealed class Opportunity : AggregateRoot<int>, ITenantOwned
     public string? Owner { get; private set; }
     public string? Notes { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>The MasterData customer the quotation is for (the deal's customer, or the one made from its lead).</summary>
+    public string? QuotationCustomer { get; private set; }
+
+    public QuotationState QuotationState { get; private set; }
+
+    /// <summary>Why Sales could not make the quotation.</summary>
+    public string? QuotationMessage { get; private set; }
+
+    /// <summary>The quotation's number in Sales, known once its order is approved.</summary>
+    public string? QuotationNumber { get; private set; }
+
+    public DateTimeOffset? QuotationRequestedAt { get; private set; }
     public DateTimeOffset? ClosedAt { get; private set; }
     public IReadOnlyList<StageMove> Moves => _moves;
     public int Version { get; private set; }
@@ -89,6 +120,36 @@ public sealed class Opportunity : AggregateRoot<int>, ITenantOwned
         if (stage.Code == StageCode) throw new DomainException($"The opportunity is already in {stage.Code}.");
         Enter(stage, lostReason, by, at, Rules.Text(note, 500, "note"));
         Version++;
+    }
+
+    /// <summary>
+    /// Asks for a quotation for <paramref name="customer"/>. Only an open deal that has none under way (or whose last request was rejected) can ask.
+    /// </summary>
+    public void RequestQuotation(string customer, DateTimeOffset at)
+    {
+        if (StageKind != StageKind.Open) throw new DomainException("A quotation is asked for on a deal that is still open.");
+        if (QuotationState is QuotationState.Requested or QuotationState.Created or QuotationState.OrderApproved)
+            throw new DomainException(QuotationState == QuotationState.Requested ? "A quotation was already asked for; wait for Sales to answer." : "A quotation was already made for this deal.");
+        (QuotationCustomer, QuotationState, QuotationMessage, QuotationNumber, QuotationRequestedAt) = (Rules.Code(customer, 20), QuotationState.Requested, null, null, at);
+        Version++;
+    }
+
+    /// <summary>Sales' answer to the request. Ignored (false) when nothing is waiting for one, so an answer that arrives twice changes nothing.</summary>
+    public bool QuotationAnswered(bool accepted, string? reason)
+    {
+        if (QuotationState != QuotationState.Requested) return false;
+        (QuotationState, QuotationMessage) = (accepted ? QuotationState.Created : QuotationState.Rejected, accepted ? null : Rules.Text(reason, 500, "reason") ?? "Sales could not make the quotation.");
+        Version++;
+        return true;
+    }
+
+    /// <summary>The order made from the quotation was approved. False when it was already known or no quotation was asked for.</summary>
+    public bool QuotationOrderApproved(string? quotationNumber)
+    {
+        if (QuotationState is QuotationState.None or QuotationState.OrderApproved) return false;
+        (QuotationState, QuotationMessage, QuotationNumber) = (QuotationState.OrderApproved, null, Rules.Text(quotationNumber, 50, "number"));
+        Version++;
+        return true;
     }
 
     private void Enter(PipelineStage stage, string? lostReason, string? by, DateTimeOffset at, string? note)
@@ -134,6 +195,12 @@ public sealed class OpportunitiesFilterSpec : Specification<Opportunity>
         }
         if (take > 0) Query.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).Skip(skip).Take(take);
     }
+}
+
+/// <summary>The opportunity whose identity other modules know (its <c>Key</c>).</summary>
+public sealed class OpportunityByKeySpec : SingleResultSpecification<Opportunity>
+{
+    public OpportunityByKeySpec(string company, Guid key) => Query.Where(o => o.CompanyCode == company && o.Key == key).Include(o => o.Moves);
 }
 
 public sealed class OpportunityByIdSpec : SingleResultSpecification<Opportunity>

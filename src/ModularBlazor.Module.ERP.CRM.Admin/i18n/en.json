@@ -120,5 +120,15 @@
   "Already done": "Already done",
   "Meeting": "Meeting",
   "Task": "Task",
-  "Call": "Call"
+  "Call": "Call",
+  "Item to quote (code)": "Item to quote (code)",
+  "Quantity": "Quantity",
+  "Valid for (days)": "Valid for (days)",
+  "New customer code": "New customer code",
+  "Country (two letters)": "Country (two letters)",
+  "Create quotation": "Create quotation",
+  "Quotation asked for: waiting for Sales.": "Quotation asked for: waiting for Sales.",
+  "A draft quotation was made in Sales.": "A draft quotation was made in Sales.",
+  "Sales could not make the quotation: {0}": "Sales could not make the quotation: {0}",
+  "The order was approved in Sales (quotation {0}).": "The order was approved in Sales (quotation {0})."
 }

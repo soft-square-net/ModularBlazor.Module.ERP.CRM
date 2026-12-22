@@ -161,6 +161,61 @@ public sealed class OpportunitiesPageTests : CrmTestContext
     }
 
     [Fact]
+    public void ADealFromANewLeadAsksForTheItemQuantityAndTheNewCustomersCodeAndCountry()
+    {
+        var page = Open();
+
+        page.Find("#cr-q-item").Change("pen");
+        page.Find("#cr-q-qty").Change("2");
+        page.Find("#cr-q-days").Change("14");
+        page.Find("#cr-q-customer").Change("C-100");
+        page.Find("#cr-q-country").Change("EG");
+        page.Find("#cr-q-form").Submit();
+
+        page.WaitForAssertion(() => Api.Calls.ShouldContain(("POST", "/api/erp-crm/opportunities/HQ/3/quotation")));
+        var body = Api.BodyOf["/api/erp-crm/opportunities/HQ/3/quotation"];
+        body.ShouldContain("\"version\":1");
+        body.ShouldContain("\"item\":\"pen\"");
+        body.ShouldContain("\"quantity\":2");
+        body.ShouldContain("\"validDays\":14");
+        body.ShouldContain("\"customer\":\"C-100\"");
+        body.ShouldContain("\"country\":\"EG\"");
+        page.WaitForAssertion(() => page.Find("#cr-q-state").TextContent.ShouldBe("Quotation asked for: waiting for Sales."));
+        page.FindAll("#cr-q-form").Count.ShouldBe(0); // not asked twice
+    }
+
+    [Fact]
+    public void ADealForAnExistingCustomerOrALeadAlreadyACustomerAsksNoCustomerDetails()
+    {
+        var page = Open("10");
+        page.FindAll("#cr-q-item").Count.ShouldBe(1);
+        page.FindAll("#cr-q-customer, #cr-q-country").Count.ShouldBe(0);
+
+        var again = Open("13");
+        again.FindAll("#cr-q-customer, #cr-q-country").Count.ShouldBe(0);
+        again.Find("#cr-q-item").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void ARejectedQuotationShowsItsReasonAndCanBeAskedAgain()
+    {
+        var page = Open("11");
+
+        page.Find("#cr-q-state").TextContent.ShouldBe("Sales could not make the quotation: There is no item PEN.");
+        page.Find("#cr-q-state").ClassList.ShouldContain("cr-error");
+        page.Find("#cr-q-form").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void AWonDealShowsTheApprovedOrderAndOffersNoQuotation()
+    {
+        var page = Open("12");
+
+        page.Find("#cr-q-state").TextContent.ShouldBe("The order was approved in Sales (quotation QT-2027-000001).");
+        page.FindAll("#cr-q-form").Count.ShouldBe(0);
+    }
+
+    [Fact]
     public void ShowsStageNamesInArabic()
     {
         InCulture("ar", () =>

@@ -21,6 +21,7 @@ public sealed class LeadConfiguration : IEntityTypeConfiguration<Lead>
         lead.Property(l => l.Owner).HasMaxLength(Lead.OwnerMaxLength);
         lead.Property(l => l.Notes).HasMaxLength(Lead.NotesMaxLength);
         lead.Property(l => l.DisqualifiedReason).HasMaxLength(Lead.ReasonMaxLength);
+        lead.Property(l => l.CustomerNumber).HasMaxLength(20);
         lead.Property(l => l.Version).IsConcurrencyToken();
         lead.HasIndex(l => new { l.TenantId, l.CompanyCode, l.Status, l.CreatedAt });
         lead.HasIndex(l => new { l.TenantId, l.CompanyCode, l.Owner });

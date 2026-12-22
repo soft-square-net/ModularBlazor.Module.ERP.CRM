@@ -120,5 +120,15 @@
   "Already done": "تم بالفعل",
   "Meeting": "اجتماع",
   "Task": "مهمة",
-  "Call": "مكالمة"
+  "Call": "مكالمة",
+  "Item to quote (code)": "الصنف المراد تسعيره (الكود)",
+  "Quantity": "الكمية",
+  "Valid for (days)": "صالح لمدة (أيام)",
+  "New customer code": "كود العميل الجديد",
+  "Country (two letters)": "الدولة (حرفان)",
+  "Create quotation": "إنشاء عرض سعر",
+  "Quotation asked for: waiting for Sales.": "تم طلب عرض السعر: بانتظار المبيعات.",
+  "A draft quotation was made in Sales.": "تم إنشاء مسودة عرض سعر في المبيعات.",
+  "Sales could not make the quotation: {0}": "تعذر على المبيعات إنشاء عرض السعر: {0}",
+  "The order was approved in Sales (quotation {0}).": "تم اعتماد أمر البيع في المبيعات (عرض السعر {0})."
 }

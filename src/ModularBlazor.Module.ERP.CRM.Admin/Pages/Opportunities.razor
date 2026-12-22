@@ -81,7 +81,29 @@
         </tbody>
       </table>
 
+      @if (o.QuotationState != "none")
+      {
+        <p class="mud-typography mud-typography-body2 @(o.QuotationState == "rejected" ? "cr-error" : "")" id="cr-q-state">@QuotationText(o)</p>
+      }
+
       @* Plain inputs: MudTail has no form components yet. *@
+      @if (CanAskQuotation(o))
+      {
+        <form class="cr-form cr-status" id="cr-q-form" @onsubmit="RequestQuotationAsync" @onsubmit:preventDefault>
+          <label class="cr-field">@L["Item to quote (code)"]<input id="cr-q-item" class="mud-input-slot" dir="ltr" required maxlength="20" @bind="_qItem" /></label>
+          <label class="cr-field">@L["Quantity"]<input id="cr-q-qty" type="number" step="0.0001" min="0" class="mud-input-slot" dir="ltr" @bind="_qQty" /></label>
+          <label class="cr-field">@L["Valid for (days)"]<input id="cr-q-days" type="number" min="1" max="365" class="mud-input-slot" dir="ltr" @bind="_qDays" /></label>
+          @if (o.LeadId is not null && o.LeadCustomerNumber is null)
+          {
+            <label class="cr-field">@L["New customer code"]<input id="cr-q-customer" class="mud-input-slot" dir="ltr" required maxlength="20" @bind="_qCustomer" /></label>
+            <label class="cr-field">@L["Country (two letters)"]<input id="cr-q-country" class="mud-input-slot" dir="ltr" required maxlength="2" @bind="_qCountry" /></label>
+          }
+          <div class="cr-row-actions">
+            <button type="submit" id="cr-q-go" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Create quotation"]</button>
+          </div>
+        </form>
+      }
+
       <form class="cr-form cr-status" id="cr-move-form" @onsubmit="MoveAsync" @onsubmit:preventDefault>
         <label class="cr-field">@L["Move to"]
           <select id="cr-m-stage" class="mud-input-slot" @bind="_moveStage">
@@ -212,6 +234,23 @@
   private string _moveNote = "";
   private MudTailDataTable? _table;
   private List<object>? _rows;
+
+  private string _qItem = "";
+  private decimal _qQty = 1;
+  private int _qDays = 30;
+  private string _qCustomer = "";
+  private string _qCountry = "EG";
+
+  private static bool CanAskQuotation(OpportunityDto o) => o.StageKind == "open" && o.QuotationState is "none" or "rejected";
+
+  private string QuotationText(OpportunityDto o) => o.QuotationState switch
+  {
+    "requested" => L["Quotation asked for: waiting for Sales."].Value,
+    "created" => L["A draft quotation was made in Sales."].Value,
+    "rejected" => L["Sales could not make the quotation: {0}", o.QuotationMessage ?? ""].Value,
+    "orderapproved" => L["The order was approved in Sales (quotation {0}).", o.QuotationNumber ?? "-"].Value,
+    _ => ""
+  };
 
   private bool MovingToLost => _stages.Any(s => s.Code == _moveStage && s.Kind == "lost");
 
@@ -346,6 +385,19 @@
       : await Api.UpdateOpportunityAsync(_company, f.Id!.Value, new OpportunityEdit { Version = f.Version.Value, Input = input });
     _form = null;
     if (input.LeadId is not null) _leads = (await Api.ListLeadsAsync(_company, null, null, null, 0, 100)).Items.Where(l => l.Status != "disqualified").ToList();
+    await ReadAsync();
+    await MudTail.ToastAsync(L["Saved."], "success");
+  });
+
+  private async Task RequestQuotationAsync() => await RunAsync(async () =>
+  {
+    if (_opp is not { } o) return;
+    var newCustomer = o.LeadId is not null && o.LeadCustomerNumber is null;
+    _opp = await Api.RequestQuotationAsync(_company, o.Id, new QuotationRequestBody
+    {
+      Version = o.Version,
+      Input = new QuotationRequestInput { Item = _qItem, Quantity = _qQty, ValidDays = _qDays, Customer = newCustomer ? _qCustomer : null, Country = newCustomer ? _qCountry : null }
+    });
     await ReadAsync();
     await MudTail.ToastAsync(L["Saved."], "success");
   });

@@ -757,6 +757,56 @@
         }
       }
     },
+    "/api/erp-crm/opportunities/{company}/{id}/quotation": {
+      "post": {
+        "tags": [
+          "Crm"
+        ],
+        "operationId": "Crm_RequestQuotation",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotationRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpportunityDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-crm/opportunities/{company}/{id}/move": {
       "post": {
         "tags": [
@@ -1357,6 +1407,7 @@
           "notes",
           "status",
           "disqualifiedReason",
+          "customerNumber",
           "createdAt",
           "statusChangedAt",
           "contacts",
@@ -1420,6 +1471,12 @@
             "type": "string"
           },
           "disqualifiedReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customerNumber": {
             "type": [
               "null",
               "string"
@@ -1697,6 +1754,7 @@
           "title",
           "leadId",
           "leadName",
+          "leadCustomerNumber",
           "customerNumber",
           "amount",
           "currency",
@@ -1710,6 +1768,10 @@
           "notes",
           "createdAt",
           "closedAt",
+          "quotationState",
+          "quotationCustomer",
+          "quotationMessage",
+          "quotationNumber",
           "moves",
           "version"
         ],
@@ -1736,6 +1798,12 @@
             "format": "int32"
           },
           "leadName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "leadCustomerNumber": {
             "type": [
               "null",
               "string"
@@ -1803,6 +1871,27 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "quotationState": {
+            "type": "string"
+          },
+          "quotationCustomer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quotationMessage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quotationNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "moves": {
             "type": "array",
@@ -2033,6 +2122,60 @@
           "total": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "QuotationRequestBody": {
+        "required": [
+          "version",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/QuotationRequestInput"
+          }
+        }
+      },
+      "QuotationRequestInput": {
+        "required": [
+          "item",
+          "quantity",
+          "validDays",
+          "customer",
+          "country"
+        ],
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "validDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "customer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

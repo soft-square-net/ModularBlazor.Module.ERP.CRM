@@ -81,6 +81,9 @@ public sealed class Lead : AggregateRoot<int>, ITenantOwned
     public string? Notes { get; private set; }
     public LeadStatus Status { get; private set; }
     public string? DisqualifiedReason { get; private set; }
+
+    /// <summary>The MasterData customer made from this lead when its first quotation was asked for; later deals of the lead reuse it.</summary>
+    public string? CustomerNumber { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset StatusChangedAt { get; private set; }
     public IReadOnlyList<LeadContact> Contacts => _contacts;
@@ -117,6 +120,16 @@ public sealed class Lead : AggregateRoot<int>, ITenantOwned
             DisqualifiedReason = null;
         Status = to;
         StatusChangedAt = at;
+        Version++;
+    }
+
+    /// <summary>Records the customer made from this lead (once; it is never changed).</summary>
+    public void SetCustomer(string customerNumber)
+    {
+        var number = Rules.Code(customerNumber, 20);
+        if (CustomerNumber is not null && CustomerNumber != number) throw new DomainException($"This lead is already the customer {CustomerNumber}.");
+        if (CustomerNumber == number) return;
+        CustomerNumber = number;
         Version++;
     }
 

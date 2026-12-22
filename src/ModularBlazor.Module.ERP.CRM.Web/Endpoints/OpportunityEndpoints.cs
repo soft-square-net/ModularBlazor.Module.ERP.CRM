@@ -6,6 +6,7 @@ namespace ModularBlazor.Module.ERP.CRM.Web.Endpoints;
 public static class OpportunityEndpoints
 {
     public sealed record OpportunityEdit(int Version, OpportunityInput Input);
+    public sealed record QuotationRequestBody(int Version, QuotationRequestInput Input);
     public sealed record StageChange(int Version, string Stage, string? LostReason, string? Note);
 
     public static void Map(IEndpointRouteBuilder group)
@@ -14,6 +15,7 @@ public static class OpportunityEndpoints
         group.MapGet("/{company}/{id:int}", GetAsync).RequirePermission(CrmPermissions.OpportunityRead).WithName("Crm_GetOpportunity");
         group.MapPost("/{company}", CreateAsync).RequirePermission(CrmPermissions.OpportunityWrite).WithName("Crm_CreateOpportunity");
         group.MapPut("/{company}/{id:int}", UpdateAsync).RequirePermission(CrmPermissions.OpportunityWrite).WithName("Crm_UpdateOpportunity");
+        group.MapPost("/{company}/{id:int}/quotation", RequestQuotationAsync).RequirePermission(CrmPermissions.OpportunityWrite).WithName("Crm_RequestQuotation");
         group.MapPost("/{company}/{id:int}/move", MoveAsync).RequirePermission(CrmPermissions.OpportunityWrite).WithName("Crm_MoveOpportunity");
     }
 
@@ -29,6 +31,9 @@ public static class OpportunityEndpoints
 
     private static async Task<Results<Ok<OpportunityDto>, ProblemHttpResult>> UpdateAsync(string company, int id, OpportunityEdit b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new UpdateOpportunityCommand(company, id, b.Version, b.Input), ct)).ToOkResult();
+
+    private static async Task<Results<Ok<OpportunityDto>, ProblemHttpResult>> RequestQuotationAsync(string company, int id, QuotationRequestBody b, ISender sender, CancellationToken ct) =>
+        (await sender.Send(new RequestQuotationCommand(company, id, b.Version, b.Input), ct)).ToOkResult();
 
     private static async Task<Results<Ok<OpportunityDto>, ProblemHttpResult>> MoveAsync(string company, int id, StageChange b, ISender sender, CancellationToken ct) =>
         (await sender.Send(new MoveOpportunityCommand(company, id, b.Version, b.Stage, b.LostReason, b.Note), ct)).ToOkResult();

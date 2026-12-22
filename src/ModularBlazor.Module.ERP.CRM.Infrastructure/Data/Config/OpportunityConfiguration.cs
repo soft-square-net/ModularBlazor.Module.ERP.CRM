@@ -22,6 +22,10 @@ public sealed class OpportunityConfiguration : IEntityTypeConfiguration<Opportun
         o.Property(x => x.Owner).HasMaxLength(100);
         o.Property(x => x.Notes).HasMaxLength(Opportunity.NotesMaxLength);
         o.Property(x => x.Version).IsConcurrencyToken();
+        o.Property(x => x.QuotationCustomer).HasMaxLength(20);
+        o.Property(x => x.QuotationState).HasConversion<string>().HasMaxLength(20).HasDefaultValue(QuotationState.None);
+        o.Property(x => x.QuotationMessage).HasMaxLength(500);
+        o.Property(x => x.QuotationNumber).HasMaxLength(50);
         o.Ignore(x => x.Weighted);
         o.HasIndex(x => x.Key).IsUnique();
         o.HasIndex(x => new { x.TenantId, x.CompanyCode, x.StageCode });
