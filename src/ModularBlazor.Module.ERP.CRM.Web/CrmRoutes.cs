@@ -13,6 +13,7 @@ public sealed class CrmRoutes : ICarterModule
         ActivityEndpoints.Map(app.MapGroup("/activities").WithTags("Crm").AddEndpointFilter<CrmProblemsFilter>());
         OpportunityEndpoints.Map(app.MapGroup("/opportunities").WithTags("Crm").AddEndpointFilter<CrmProblemsFilter>());
         PipelineEndpoints.Map(app.MapGroup("/pipeline").WithTags("Crm").AddEndpointFilter<CrmProblemsFilter>());
+        ReplayEndpoints.Map(app.MapGroup("/replay").WithTags("Crm").AddEndpointFilter<CrmProblemsFilter>());
         LeadEndpoints.Map(app.MapGroup("/leads").WithTags("Crm").AddEndpointFilter<CrmProblemsFilter>());
     }
 }

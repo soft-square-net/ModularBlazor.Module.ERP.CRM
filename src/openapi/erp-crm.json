@@ -3,7 +3,7 @@
   "info": {
     "title": "CRM",
     "description": "ERP CRM: the sales pipeline. Leads, opportunities and activities, converting a won opportunity into a Sales quotation. This slice has the pipeline stages and lost reasons of each company.",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "servers": [
     {
@@ -964,6 +964,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-crm/replay/{company}": {
+      "post": {
+        "tags": [
+          "Crm"
+        ],
+        "operationId": "Crm_Replay",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayDto"
                 }
               }
             }
@@ -2438,6 +2468,40 @@
           },
           "isActive": {
             "type": "boolean"
+          }
+        }
+      },
+      "ReplayCount": {
+        "required": [
+          "event",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReplayDto": {
+        "required": [
+          "company",
+          "sent"
+        ],
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplayCount"
+            }
           }
         }
       },

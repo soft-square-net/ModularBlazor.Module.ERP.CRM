@@ -197,6 +197,13 @@ public sealed class OpportunitiesFilterSpec : Specification<Opportunity>
     }
 }
 
+/// <summary>A company's opportunities in the order they were made, in pages, without tracking (for a replay of <c>erp-crm.opportunity-changed.v1</c>).</summary>
+public sealed class OpportunitiesOfCompanyPageSpec : Specification<Opportunity>
+{
+    public OpportunitiesOfCompanyPageSpec(string company, int skip, int take) =>
+        Query.Where(o => o.CompanyCode == company).OrderBy(o => o.Id).Skip(skip).Take(take).AsNoTracking();
+}
+
 /// <summary>The opportunity whose identity other modules know (its <c>Key</c>).</summary>
 public sealed class OpportunityByKeySpec : SingleResultSpecification<Opportunity>
 {

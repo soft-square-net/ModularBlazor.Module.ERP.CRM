@@ -63,7 +63,8 @@ and sits in one of the company's **stages**. Its number reads `O-000042`.
 - **A customer number is kept as typed** (upper case, up to 20 characters): MasterData is asked about it when the quotation is made (C5). A deal won here does not yet make a customer or a quotation: that is C5.
 - **List:** newest first; filter by stage, status (open, won, lost), owner (`me` means the caller), lead, and a search over title and customer number; paged like leads.
 - **Event:** `erp-crm.opportunity-changed.v1` carries the whole opportunity (its `Key`, company, title, lead, customer, amount, currency, expected close, stage, kind, chance, weighted amount, lost reason, owner, version) each
-  time one is created, changed or moved. Nothing reads it yet; Sales will from C5.
+  time one is created, changed or moved. Reporting reads it for the pipeline tile.
+- **Replay, for a module added later.** A module that subscribes after opportunities were made (Reporting is the first) never heard of them, and the platform deletes sent events after seven days, so the past cannot be read back. `POST /api/erp-crm/replay/{company}` (permission `erp-crm.replay`, not allowed while impersonating) sends `opportunity-changed.v1` again for **every opportunity of the company**, whatever its stage and owner, as it is now: built by the same code as a normal change, with the opportunity's current version. A module that already holds that version ignores it, so a replay can be run twice; nothing in CRM changes. The answer counts the events sent. A new owner or stage after the replay is sent as usual.
 
 ## Activities
 
@@ -116,7 +117,7 @@ Activities: `/api/erp-crm/activities/{company}` (`GET` with `kind`, `state`, `ow
 
 Pipeline: `/api/erp-crm/pipeline/{company}` (`GET` with `owner`, `from`, `to`), `.../{company}/export` (`GET` with the same and `arabic`).
 
-Permissions: `erp-crm.setup.read`, `erp-crm.setup.write`, `erp-crm.lead.read`, `erp-crm.lead.write`, `erp-crm.opportunity.read`, `erp-crm.opportunity.write`, `erp-crm.activity.read`, `erp-crm.activity.write` (the writes are not allowed while impersonating).
+Permissions: `erp-crm.setup.read`, `erp-crm.setup.write`, `erp-crm.lead.read`, `erp-crm.lead.write`, `erp-crm.opportunity.read`, `erp-crm.opportunity.write`, `erp-crm.activity.read`, `erp-crm.activity.write`, `erp-crm.replay` (the writes are not allowed while impersonating).
 
 ## Screens
 
